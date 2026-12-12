@@ -44,7 +44,7 @@ press `Enter` to paste it.
 | Open or close history | `Super+V` or `Super+Shift+V` |
 | Search | Type while the overlay is open |
 | Select a result | `Up` / `Down`; `Page Up` / `Page Down` move by six; `Home` / `End` jump to an end |
-| Paste one of the first nine results | `Alt+1` through `Alt+9` (the number is shown on each row) |
+| Paste one of the first nine results | `F1` through `F9` (the number is shown on each row) |
 | Paste selected result | `Enter` after selecting a result, or left-click it |
 | Copy selected result without pasting | `Shift+Enter` |
 | Open selected file entry | `Alt+Enter` |
