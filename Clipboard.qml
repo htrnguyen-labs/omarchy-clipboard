@@ -238,6 +238,7 @@ Item {
         path: row.path,
         mime: row.mime,
         historyIndex: row.index,
+        sectionCount: row.sectionCount || 0,
         pinned: row.pinned,
         quickNumber: row.quickNumber,
         itemKey: row.itemKey,
@@ -735,6 +736,7 @@ Item {
                   id: row
                   required property int index
                   required property string entryType
+                  required property int sectionCount
                   required property string previewText
                   required property string fullText
                   required property string previewImage
@@ -764,14 +766,16 @@ Item {
                     anchors.bottomMargin: Style.space(4)
                     spacing: Style.space(8)
 
-                    Rectangle {
-                      readonly property bool sectionRow: parent.parent.entryType === "section"
-                      visible: sectionRow || parent.parent.hasCursor || (root.pointerNavigation && parent.parent.hovered)
-                      width: visible ? Style.space(3) : 0
-                      height: sectionRow ? Style.space(14) : parent.height
-                      radius: width / 2
+                    Text {
+                      visible: parent.parent.entryType === "section"
+                      width: visible ? Style.space(16) : 0
                       anchors.verticalCenter: parent.verticalCenter
-                      color: sectionRow || !parent.parent.hasCursor ? root.muted : Commons.Color.menu.selectedText
+                      text: parent.parent.previewText === "PINNED" ? "P" : "H"
+                      color: root.muted
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.caption
+                      font.weight: Font.DemiBold
+                      horizontalAlignment: Text.AlignHCenter
                     }
 
                     Image {
@@ -811,7 +815,8 @@ Item {
                     Text {
                       textFormat: Text.PlainText
                       width: parent.width
-                        - (parent.parent.entryType === "section" ? Style.space(3) + parent.spacing : 0)
+                        - (parent.parent.entryType === "section" ? Style.space(16) + parent.spacing : 0)
+                        - (sectionCountPill.visible ? sectionCountPill.width + parent.spacing : 0)
                         - (parent.parent.previewImage.length > 0 ? parent.height + parent.spacing : 0)
                         - (parent.parent.entryType !== "section" ? Style.space(66) + parent.spacing * 2 : 0)
                         - (pinMark.visible ? pinMark.width + parent.spacing : 0)
@@ -842,6 +847,25 @@ Item {
                       opacity: 1
                       font.pixelSize: Style.font.body
                       anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Rectangle {
+                      id: sectionCountPill
+                      visible: parent.parent.entryType === "section"
+                      width: visible ? sectionCountText.implicitWidth + Style.space(12) : 0
+                      height: Style.space(20)
+                      radius: height / 2
+                      color: Util.alpha(root.foreground, 0.06)
+                      anchors.verticalCenter: parent.verticalCenter
+
+                      Text {
+                        id: sectionCountText
+                        anchors.centerIn: parent
+                        text: String(parent.parent.parent.sectionCount)
+                        color: root.muted
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.caption
+                      }
                     }
                   }
 

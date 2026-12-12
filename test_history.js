@@ -24,6 +24,8 @@ const rows = History.displayRows([
   { type: "text", text: "latest" }
 ], "", 50)
 assert.strictEqual(History.firstHistoryIndex(rows), 3)
+assert.strictEqual(rows[0].sectionCount, 1)
+assert.strictEqual(rows[2].sectionCount, 1)
 assert.strictEqual(rows[1].quickNumber, 1)
 assert.strictEqual(rows[3].quickNumber, 1)
 

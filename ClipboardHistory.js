@@ -333,6 +333,8 @@ function displayRows(history, query, limit, revealedKey) {
     else historyRows.push(row)
   }
 
+  var pinnedCount = pinnedRows.length
+  var historyCount = historyRows.length
   if (historyRows.length > 0 && pinnedRows.length >= max) {
     pinnedRows = pinnedRows.slice(0, max - 1)
     historyRows = historyRows.slice(0, 1)
@@ -343,11 +345,11 @@ function displayRows(history, query, limit, revealedKey) {
 
   var rows = []
   if (pinnedRows.length) {
-    rows.push({ entryType: "section", previewText: "PINNED", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
+    rows.push({ entryType: "section", previewText: "PINNED", sectionCount: pinnedCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
     rows = rows.concat(pinnedRows)
   }
   if (historyRows.length) {
-    rows.push({ entryType: "section", previewText: "History", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
+    rows.push({ entryType: "section", previewText: "History", sectionCount: historyCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
     rows = rows.concat(historyRows)
   }
   for (var p = 0; p < pinnedRows.length; p++) pinnedRows[p].quickNumber = p + 1

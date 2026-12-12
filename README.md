@@ -62,6 +62,8 @@ The preview uses about 40% of the wide layout; press `Tab` or use the preview
 control to hide it for a compact list-only view.
 Row numbers are visual order labels and restart at 1 under each section. Type to
 filter results, then press `Enter` to paste the selected item.
+Section counts show matching entries; compact type labels distinguish text,
+URLs, code, files, images, and masked sensitive text.
 Colors follow the active Omarchy theme; hover and keyboard selection switch
 highlight immediately so rapid movement does not leave a fading row behind.
 
