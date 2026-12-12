@@ -1,18 +1,6 @@
 var maxTextChars = 65536
 var maxEntries = 300
 var maxStateChars = 60 * 1024
-var sensitivePatterns = [
-  /["']?(?:api[_\s-]?key|access[_\s-]?token|refresh[_\s-]?token|token|authorization|password|passwd|passphrase|secret|private[_\s-]?key)["']?\s*[:=]\s*(?:"[^"\n]{4,}"|'[^'\n]{4,}'|[^\s,;]{4,})/i,
-  /\bbearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
-  /\bsk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/i,
-  /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/i,
-  /\b(?:glpat-|npm_)[A-Za-z0-9_-]{20,}\b/i,
-  /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/i,
-  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/i,
-  /-----BEGIN (?:RSA |OPENSSH |EC |PGP )?PRIVATE KEY(?: BLOCK)?-----/i,
-  /\bAIza[A-Za-z0-9_-]{30,}\b/,
-  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
-]
 
 /** @typedef {{ type: "text", text: string, pinned?: boolean, storedAt?: number } | { type: "image", path: string, mime: string, pinned: boolean, capturedAt?: string, storedAt?: number }} Entry */
 
@@ -61,19 +49,11 @@ function entryKey(entry) {
   return "text:" + String(entry.text || "")
 }
 
-function isSensitiveEntry(entry) {
-  if (!entry || entry.type !== "text") return false
-  var text = String(entry.text || "")
-  for (var i = 0; i < sensitivePatterns.length; i++) {
-    if (sensitivePatterns[i].test(text)) return true
-  }
-  return false
-}
 
 function contentKind(entry) {
   if (!entry) return "TEXT"
   if (entry.type === "image") return "IMG"
-  if (isSensitiveEntry(entry)) return "SENS"
+
   if (filePaths(entry).length) return "FILE"
   var text = String(entry.text || "").trim()
   if (/^(?:https?:\/\/|www\.)/i.test(text)) return "URL"
@@ -289,7 +269,7 @@ function cappedEntry(entry) {
   return { type: "text", text: entry.text.slice(0, cut > 0 ? cut : displayTextLimit), pinned: entry.pinned === true }
 }
 
-function displayRows(history, query, limit, revealedKey) {
+function displayRows(history, query, limit) {
   var values = Array.isArray(history) ? history : []
   var needle = String(query || "").trim().toLowerCase()
   var max = limit === undefined || limit === null ? 50 : Number(limit)
@@ -309,24 +289,17 @@ function displayRows(history, query, limit, revealedKey) {
     var paths = filePaths(entry)
     var isFile = paths.length > 0
     var isImage = storedEntry.type === "image"
-    var itemKey = entryKey(storedEntry)
-    var sensitive = isSensitiveEntry(storedEntry)
-    var revealed = sensitive && itemKey === String(revealedKey || "")
-    var hiddenSensitive = sensitive && !revealed
-    var previewPath = hiddenSensitive ? "" : (storedEntry.type === "image" ? String(storedEntry.path || "") : (isFile && paths.length === 1 && isImagePath(paths[0]) ? paths[0] : ""))
+    var previewPath = storedEntry.type === "image" ? String(storedEntry.path || "") : (isFile && paths.length === 1 && isImagePath(paths[0]) ? paths[0] : "")
     var row = {
       entryType: isFile ? "file" : entry.type,
-      fullText: isImage ? "" : (hiddenSensitive ? "Sensitive content hidden" : fullText(storedEntry)),
-      previewText: hiddenSensitive ? "Sensitive content hidden" : previewText(entry),
+      fullText: isImage ? "" : fullText(storedEntry),
+      previewText: previewText(entry),
       previewImage: previewPath,
-      path: hiddenSensitive ? "" : (storedEntry.type === "image" ? String(storedEntry.path || "") : (isFile && paths.length === 1 ? paths[0] : "")),
+      path: storedEntry.type === "image" ? String(storedEntry.path || "") : (isFile && paths.length === 1 ? paths[0] : ""),
       mime: storedEntry.type === "image" ? String(storedEntry.mime || "image/png") : "text/plain",
       index: i,
       pinned: storedEntry.pinned === true,
-      itemKey: itemKey,
-      sensitive: sensitive,
-      revealed: revealed,
-      contentKind: hiddenSensitive ? "HIDDEN" : contentKind(storedEntry),
+      contentKind: contentKind(storedEntry),
       quickNumber: 0
     }
     if (entry.pinned) pinnedRows.push(row)
@@ -345,11 +318,11 @@ function displayRows(history, query, limit, revealedKey) {
 
   var rows = []
   if (pinnedRows.length) {
-    rows.push({ entryType: "section", previewText: "PINNED", sectionCount: pinnedCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
+    rows.push({ entryType: "section", previewText: "PINNED", sectionCount: pinnedCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, contentKind: "", quickNumber: 0 })
     rows = rows.concat(pinnedRows)
   }
   if (historyRows.length) {
-    rows.push({ entryType: "section", previewText: "History", sectionCount: historyCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, itemKey: "", sensitive: false, revealed: false, contentKind: "", quickNumber: 0 })
+    rows.push({ entryType: "section", previewText: "History", sectionCount: historyCount, fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, contentKind: "", quickNumber: 0 })
     rows = rows.concat(historyRows)
   }
   for (var p = 0; p < pinnedRows.length; p++) pinnedRows[p].quickNumber = p + 1
@@ -369,7 +342,6 @@ if (typeof module !== "undefined") {
     clearHistory: clearHistory,
     expireHistory: expireHistory,
     firstHistoryIndex: firstHistoryIndex,
-    isSensitiveEntry: isSensitiveEntry,
     contentKind: contentKind,
     parseEntryJson: parseEntryJson,
     searchableText: searchableText,

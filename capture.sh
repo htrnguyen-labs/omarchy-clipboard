@@ -17,10 +17,6 @@ types=$(
 ) || exit 0
 (( ${#types} <= MAX_TYPES_BYTES )) || exit 0
 
-if [[ ${CLIPBOARD_STATE:-} == "sensitive" ]] || /usr/bin/grep -qx 'x-kde-passwordManagerHint' <<<"$types"; then
-  exit 0
-fi
-
 emit_image() {
   /usr/bin/python3 "$STATE_HELPER" image "$1"
 }

@@ -36,15 +36,14 @@ assert.strictEqual(History.firstHistoryIndex(longRows), longRows.length - 1)
 assert.strictEqual(longRows[longRows.length - 1].quickNumber, 1)
 
 const secretText = "API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
-assert.strictEqual(History.isSensitiveEntry({ type: "text", text: secretText }), true)
-assert.strictEqual(History.isSensitiveEntry({ type: "text", text: '{"password":"correct-horse-battery-staple"}' }), true)
-const hiddenSecretRow = History.displayRows([{ type: "text", text: secretText }], "", 50)[1]
-assert.strictEqual(hiddenSecretRow.previewText, "Sensitive content hidden")
-assert.strictEqual(hiddenSecretRow.fullText, "Sensitive content hidden")
-const revealedSecretRow = History.displayRows([{ type: "text", text: secretText }], "", 50, History.entryKey({ type: "text", text: secretText }))[1]
-assert.strictEqual(revealedSecretRow.fullText, secretText)
+const visibleSecretRow = History.displayRows([{ type: "text", text: secretText }], "", 50)[1]
+assert.strictEqual(visibleSecretRow.previewText, secretText)
+assert.strictEqual(visibleSecretRow.fullText, secretText)
+assert.strictEqual(visibleSecretRow.contentKind, "TEXT")
+const visiblePasswordRow = History.displayRows([{ type: "text", text: '{"password":"correct-horse-battery-staple"}' }], "", 50)[1]
+assert.strictEqual(visiblePasswordRow.fullText, '{"password":"correct-horse-battery-staple"}')
 assert.strictEqual(History.contentKind({ type: "text", text: "https://example.com" }), "URL")
 assert.strictEqual(History.contentKind({ type: "text", text: "const answer = 42" }), "CODE")
 assert.strictEqual(History.contentKind({ type: "image", path: "/tmp/image.png" }), "IMG")
 assert.strictEqual(History.contentKind({ type: "text", text: "file:///tmp/example.txt" }), "FILE")
-assert.strictEqual(History.isSensitiveEntry({ type: "text", text: "-----BEGIN PRIVATE KEY-----" }), true)
+

@@ -20,7 +20,6 @@ Item {
   property bool clearConfirmOpen: false
   property bool previewVisible: true
   property bool pointerNavigation: false
-  property string revealedItemKey: ""
   property var history: []
 
   readonly property string pluginDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
@@ -68,7 +67,6 @@ Item {
     root.selectedIndex = 0
     root.cursorActive = true
     root.pointerNavigation = false
-    root.revealedItemKey = ""
     root.disarmPointer()
     root.rebuildDisplay(true)
     idleHideTimer.restart()
@@ -77,7 +75,6 @@ Item {
 
   function close() {
     root.pointerNavigation = false
-    root.revealedItemKey = ""
     root.cancelClearHistory()
     root.opened = false
   }
@@ -147,7 +144,6 @@ Item {
     var normalized = ClipboardHistory.normalizeEntry(entry)
     if (!normalized) return
 
-    root.revealedItemKey = ""
     normalized.storedAt = Date.now()
     root.history = ClipboardHistory.addEntry(root.history, normalized, root.historyLimit)
     root.saveHistory()
@@ -172,7 +168,6 @@ Item {
 
   function confirmClearHistory() {
     root.history = ClipboardHistory.clearHistory(root.history)
-    root.revealedItemKey = ""
     root.saveHistory()
     root.selectedIndex = 0
     root.cursorActive = false
@@ -187,7 +182,6 @@ Item {
 
     var row = displayModel.get(index)
     if (row.entryType === "section") return
-    root.revealedItemKey = ""
     root.history = ClipboardHistory.removeEntryAt(root.history, row.historyIndex)
     root.saveHistory()
 
@@ -204,7 +198,6 @@ Item {
 
   function togglePinIndex(index) {
     if (index < 0 || index >= displayModel.count) return
-    root.revealedItemKey = ""
     root.history = ClipboardHistory.togglePinAt(root.history, displayModel.get(index).historyIndex)
     root.saveHistory()
     root.selectedIndex = 0
@@ -216,7 +209,6 @@ Item {
     if (index < 0 || index >= displayModel.count) return
     var row = displayModel.get(index)
     if (!row.pinned) return
-    root.revealedItemKey = ""
     root.history = ClipboardHistory.movePinnedAt(root.history, row.historyIndex, direction)
     root.saveHistory()
     root.rebuildDisplay()
@@ -224,7 +216,7 @@ Item {
   }
 
   function rebuildDisplay(resetSelection) {
-    var rows = ClipboardHistory.displayRows(root.history, root.filterText, 50, root.revealedItemKey)
+    var rows = ClipboardHistory.displayRows(root.history, root.filterText, 50)
     if (resetSelection) root.selectedIndex = ClipboardHistory.firstHistoryIndex(rows)
 
     displayModel.clear()
@@ -241,9 +233,6 @@ Item {
         sectionCount: row.sectionCount || 0,
         pinned: row.pinned,
         quickNumber: row.quickNumber,
-        itemKey: row.itemKey,
-        sensitive: row.sensitive,
-        revealed: row.revealed,
         contentKind: row.contentKind
       })
     }
@@ -271,10 +260,6 @@ Item {
       while (displayModel.get(next).entryType === "section")
       selectedIndex = next
     }
-    if (root.selectedIndex !== previousIndex && root.revealedItemKey) {
-      root.revealedItemKey = ""
-      root.rebuildDisplay()
-    }
     resultList.positionViewAtIndex(selectedIndex, ListView.Contain)
   }
 
@@ -288,15 +273,10 @@ Item {
       root.selectedIndex = Math.min(root.selectedIndex + 1, displayModel.count - 1)
       if (displayModel.get(root.selectedIndex).entryType === "section") root.selectedIndex = Math.max(0, root.selectedIndex - 1)
     }
-    if (root.selectedIndex !== previousIndex && root.revealedItemKey) {
-      root.revealedItemKey = ""
-      root.rebuildDisplay()
-    }
     resultList.positionViewAtIndex(root.selectedIndex, ListView.Contain)
   }
 
   function setFilter(nextFilter) {
-    root.revealedItemKey = ""
     root.filterText = nextFilter
     root.selectedIndex = 0
     root.cursorActive = true
@@ -313,18 +293,6 @@ Item {
     var selectionChanged = root.selectedIndex !== index
     root.cursorActive = true
     root.selectedIndex = index
-    if (selectionChanged && root.revealedItemKey) {
-      root.revealedItemKey = ""
-      root.rebuildDisplay()
-    }
-  }
-
-  function toggleRevealSelected() {
-    if (root.selectedIndex < 0 || root.selectedIndex >= displayModel.count) return
-    var row = displayModel.get(root.selectedIndex)
-    if (!row.sensitive) return
-    root.revealedItemKey = row.revealed ? "" : row.itemKey
-    root.rebuildDisplay()
   }
 
   function activateIndex(index) {
@@ -741,9 +709,7 @@ Item {
                   required property string fullText
                   required property bool pinned
                   required property int quickNumber
-                  required property string itemKey
-                  required property bool sensitive
-                  required property bool revealed
+
                   required property string contentKind
 
                   readonly property bool hasCursor: root.cursorActive && index === root.selectedIndex
@@ -789,17 +755,6 @@ Item {
                       horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
-                      visible: parent.parent.entryType !== "section"
-                      width: visible ? Style.space(42) : 0
-                      anchors.verticalCenter: parent.verticalCenter
-                      text: parent.parent.sensitive ? "SENS" : parent.parent.contentKind
-                      color: root.muted
-                      font.family: parent.parent.contentKind === "CODE" ? Style.font.family : root.fontFamily
-                      font.pixelSize: Style.font.caption
-                      font.weight: Font.DemiBold
-                      horizontalAlignment: Text.AlignHCenter
-                    }
 
                     Text {
                       textFormat: Text.PlainText
@@ -880,10 +835,6 @@ Item {
                       root.cursorActive = true
                       var selectionChanged = root.selectedIndex !== row.index
                       root.selectedIndex = row.index
-                      if (selectionChanged && root.revealedItemKey) {
-                        root.revealedItemKey = ""
-                        root.rebuildDisplay()
-                      }
                       if (mouse.button === Qt.RightButton) {
                         rowMenu.displayIndex = row.index
                         var point = row.mapToItem(card, mouse.x, mouse.y)
@@ -998,8 +949,9 @@ Item {
                 visible: parent.activeRow && parent.activeRow.entryType !== "section"
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.margins: Style.space(14)
-                text: parent.activeRow && parent.activeRow.sensitive ? "SENSITIVE" : (parent.activeRow ? parent.activeRow.contentKind : "")
+                anchors.leftMargin: Style.space(16)
+                anchors.topMargin: Style.space(16)
+                text: "PREVIEW"
                 color: root.muted
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -1017,17 +969,6 @@ Item {
                 onClicked: root.copyIndex(root.selectedIndex)
               }
 
-              Controls.ToolButton {
-                id: previewRevealButton
-                visible: previewSurface.activeRow && previewSurface.activeRow.sensitive
-                anchors.right: previewCopyButton.left
-                anchors.rightMargin: Style.space(4)
-                anchors.top: parent.top
-                anchors.topMargin: Style.space(10)
-                text: previewSurface.activeRow && previewSurface.activeRow.revealed ? "Hide" : "Reveal"
-                Accessible.name: previewSurface.activeRow && previewSurface.activeRow.revealed ? "Hide sensitive content" : "Reveal sensitive content"
-                onClicked: root.toggleRevealSelected()
-              }
 
               Flickable {
                 id: previewFlickable
@@ -1077,9 +1018,9 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: Style.space(18)
-                text: parent.activeRow && parent.activeRow.sensitive && !parent.activeRow.revealed
-                  ? "SENSITIVE CONTENT HIDDEN"
-                  : (parent.activeRow && parent.activeRow.pinned ? "PINNED · KEPT" : "AUTO-CLEARS IN " + root.historyRetentionDays + " DAYS")
+                text: parent.activeRow && parent.activeRow.pinned
+                  ? "PINNED · KEPT"
+                  : "AUTO-CLEARS IN " + root.historyRetentionDays + " DAYS"
                 color: root.muted
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption

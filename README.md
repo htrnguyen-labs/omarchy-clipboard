@@ -52,7 +52,7 @@ press `Enter` to paste it.
 | Remove selected result | `Delete`, hover/select and click Delete, or right-click and choose Delete |
 | Clear unpinned history | `Shift+Delete`, then confirm |
 | Hide or show the preview pane | `Tab`, or click the preview control |
-| Reveal recognized sensitive text | Select it and choose Reveal in the preview |
+
 | Clear search, then close | `Escape` clears a non-empty search; press again to close |
 
 The overlay scales to the screen and stacks the list and preview on narrow or
@@ -63,7 +63,7 @@ control to hide it for a compact list-only view.
 Row numbers are visual order labels and restart at 1 under each section. Type to
 filter results, then press `Enter` to paste the selected item.
 Section counts show matching entries; compact type labels distinguish text,
-URLs, code, files, images, and masked sensitive text.
+URLs, code, files, and images.
 Colors follow the active Omarchy theme; hover and keyboard selection switch
 highlight immediately so rapid movement does not leave a fading row behind.
 
@@ -89,7 +89,7 @@ highlight immediately so rapid movement does not leave a fading row behind.
 - Pin entries, separate them from history, and reorder them from the context menu
 - Paste, copy, open, or remove an entry
 - Store text and image clipboard entries
-- Ignore clipboard data marked sensitive by the source application
+
 
 ## Data and privacy
 
@@ -103,20 +103,20 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-pinned.json
 ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-images/
 ```
 
-The plugin does not send clipboard data over the network. Clearing history
-removes unpinned entries and keeps pinned entries. Pins are also saved in a
-separate file so they can be recovered if the history file is replaced.
+The plugin does not send clipboard data over the network. It records and shows
+clipboard text as copied, including passwords, API keys, and other secrets.
+Treat local history as sensitive; anyone with access to your session may be
+able to read it. Clearing history removes unpinned entries and keeps pinned
+entries. Pins are also saved in a separate file so they can be recovered if the
+history file is replaced.
 
 The picker keeps up to 300 entries and caps its serialized history at 60 KiB
 of characters. Unpinned entries expire after 30 days; pinned entries are kept
 until explicitly unpinned or deleted. Each state file is limited to 256 KiB;
 clipboard text is capped at 64 KiB, each image at 2 MiB, and the image store at
-32 MiB. The plugin skips clipboard data marked sensitive by the source
-application. State files use private permissions and atomic writes; unsafe
+32 MiB. State files use private permissions and atomic writes; unsafe
 writable directories are rejected. Orphaned images are removed after history
-updates. The picker also masks common API-key, token, and password patterns.
-Reveal only changes what is shown; copy and paste still use the original text.
-Pattern matching is best-effort and cannot identify every secret format.
+updates.
 
 ## Update
 
@@ -143,6 +143,7 @@ Validate the plugin after making a change:
 
 ```bash
 make check
+./deploy-local.sh
 
 # Or run the individual checks:
 omarchy plugin validate ~/.config/omarchy/plugins/nguyenn.clipboard
