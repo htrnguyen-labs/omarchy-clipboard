@@ -52,13 +52,14 @@ press `Enter` to paste it.
 | Remove selected result | `Delete`, hover/select and click Delete, or right-click and choose Delete |
 | Clear unpinned history | `Shift+Delete`, then confirm |
 | Hide or show the preview pane | `Tab`, or click the preview control |
+| Reveal recognized sensitive text | Select it and choose Reveal in the preview |
 | Clear search, then close | `Escape` clears a non-empty search; press again to close |
 
 The overlay scales to the screen and stacks the list and preview on narrow or
 short displays. It closes after 30 seconds without keyboard or pointer activity;
 clicking outside or pressing `Escape` also closes it.
-The preview starts hidden to keep the picker compact; press `Tab` or use the
-preview control to expand it.
+The preview uses about 40% of the wide layout; press `Tab` or use the preview
+control to hide it for a compact list-only view.
 Row numbers are visual order labels and restart at 1 under each section. Type to
 filter results, then press `Enter` to paste the selected item.
 Colors follow the active Omarchy theme; hover and keyboard selection switch
@@ -111,7 +112,9 @@ clipboard text is capped at 64 KiB, each image at 2 MiB, and the image store at
 32 MiB. The plugin skips clipboard data marked sensitive by the source
 application. State files use private permissions and atomic writes; unsafe
 writable directories are rejected. Orphaned images are removed after history
-updates.
+updates. The picker also masks common API-key, token, and password patterns.
+Reveal only changes what is shown; copy and paste still use the original text.
+Pattern matching is best-effort and cannot identify every secret format.
 
 ## Update
 
