@@ -3,7 +3,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Controls as Controls
-import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "ClipboardHistory.js" as ClipboardHistory
 import "StreamGuard.js" as StreamGuard
@@ -36,7 +36,7 @@ Item {
   readonly property int finiteOutputLimit: 262144
   readonly property int watcherOutputLimit: 262144
   readonly property int watcherLineLimit: 70000
-  readonly property bool darkMode: Color.background.r * 0.2126 + Color.background.g * 0.7152 + Color.background.b * 0.0722 < 0.5
+  readonly property bool darkMode: Commons.Color.background.r * 0.2126 + Commons.Color.background.g * 0.7152 + Commons.Color.background.b * 0.0722 < 0.5
   property color background: darkMode ? "#090d12" : "#f7f9fb"
   property color foreground: darkMode ? "#dce4ed" : "#18212b"
   property color muted: darkMode ? "#788595" : "#667281"
