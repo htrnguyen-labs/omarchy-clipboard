@@ -739,7 +739,6 @@ Item {
                   required property int sectionCount
                   required property string previewText
                   required property string fullText
-                  required property string previewImage
                   required property bool pinned
                   required property int quickNumber
                   required property string itemKey
@@ -778,16 +777,6 @@ Item {
                       horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Image {
-                      visible: parent.parent.previewImage.length > 0
-                      width: visible ? parent.height : 0
-                      height: parent.height
-                      source: parent.parent.previewImage
-                      fillMode: Image.PreserveAspectFit
-                      asynchronous: true
-                      smooth: true
-                    }
-
                     Text {
                       visible: parent.parent.entryType !== "section"
                       width: visible ? Style.space(24) : 0
@@ -817,7 +806,6 @@ Item {
                       width: parent.width
                         - (parent.parent.entryType === "section" ? Style.space(16) + parent.spacing : 0)
                         - (sectionCountPill.visible ? sectionCountPill.width + parent.spacing : 0)
-                        - (parent.parent.previewImage.length > 0 ? parent.height + parent.spacing : 0)
                         - (parent.parent.entryType !== "section" ? Style.space(66) + parent.spacing * 2 : 0)
                         - (pinMark.visible ? pinMark.width + parent.spacing : 0)
                         - (copyButton.visible ? copyButton.width + parent.spacing : 0)
