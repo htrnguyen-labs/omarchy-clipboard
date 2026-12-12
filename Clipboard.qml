@@ -700,13 +700,15 @@ Item {
                   required property int quickNumber
 
                   readonly property bool hasCursor: root.cursorActive && index === root.selectedIndex
+                  property bool hovered: false
 
                   width: ListView.view.width
                   height: entryType === "section" ? Style.space(34) : root.rowHeight
                   radius: root.cornerRadius
                   color: entryType === "section"
                     ? "transparent"
-                    : (hasCursor ? root.selectedBackground : (pinned ? Util.alpha(root.accent, 0.12) : "transparent"))
+                    : (hasCursor ? root.selectedBackground : (hovered ? Util.alpha(root.selectedBackground, 0.6) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
+                  Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                   Row {
                     anchors.fill: parent
@@ -756,6 +758,7 @@ Item {
                         - (parent.parent.previewImage.length > 0 ? parent.height + parent.spacing : 0)
                         - (parent.parent.entryType !== "section" ? Style.space(24) + parent.spacing : 0)
                         - (pinMark.visible ? pinMark.width + parent.spacing : 0)
+                        - (deleteButton.visible ? deleteButton.width + parent.spacing : 0)
                       height: parent.height
                       text: parent.parent.previewText
                       color: parent.parent.entryType === "section"
@@ -793,6 +796,11 @@ Item {
                       root.keepOpen()
                       root.selectFromPointer(row.index, row, mouse)
                     }
+                    onEntered: {
+                      row.hovered = true
+                      root.keepOpen()
+                    }
+                    onExited: row.hovered = false
                     onClicked: function(mouse) {
                       root.keepOpen()
                       root.cursorActive = true
@@ -806,6 +814,37 @@ Item {
                       } else {
                         root.activateIndex(row.index)
                       }
+                    }
+                  }
+
+                  Controls.ToolButton {
+                    id: deleteButton
+                    z: 2
+                    visible: row.entryType !== "section" && (row.hovered || row.hasCursor)
+                    width: Style.space(64)
+                    height: Style.space(30)
+                    anchors.right: row.right
+                    anchors.verticalCenter: row.verticalCenter
+                    text: "Delete"
+                    Accessible.name: "Delete clipboard entry"
+                    onClicked: {
+                      root.keepOpen()
+                      root.removeDisplayIndex(row.index)
+                    }
+                    background: Rectangle {
+                      radius: root.cornerRadius / 2
+                      color: deleteButton.hovered ? Util.alpha(root.accent, 0.18) : "transparent"
+                      border.width: deleteButton.hovered ? 1 : 0
+                      border.color: root.accent
+                    }
+                    contentItem: Text {
+                      text: deleteButton.text
+                      color: deleteButton.hovered ? root.accent : root.muted
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.caption
+                      font.weight: Font.DemiBold
+                      horizontalAlignment: Text.AlignHCenter
+                      verticalAlignment: Text.AlignVCenter
                     }
                   }
                 }
@@ -887,6 +926,23 @@ Item {
           Controls.Menu {
             id: rowMenu
             property int displayIndex: -1
+
+            Controls.MenuItem {
+              text: "Paste"
+              enabled: rowMenu.displayIndex >= 0 && displayModel.get(rowMenu.displayIndex).entryType !== "section"
+              onTriggered: root.activateIndex(rowMenu.displayIndex)
+            }
+            Controls.MenuItem {
+              text: "Copy"
+              enabled: rowMenu.displayIndex >= 0 && displayModel.get(rowMenu.displayIndex).entryType !== "section"
+              onTriggered: root.copyIndex(rowMenu.displayIndex)
+            }
+            Controls.MenuItem {
+              text: "Open file"
+              enabled: rowMenu.displayIndex >= 0 && displayModel.get(rowMenu.displayIndex).entryType === "file"
+              onTriggered: root.openIndex(rowMenu.displayIndex)
+            }
+            Controls.MenuSeparator {}
 
             Controls.MenuItem {
               text: rowMenu.displayIndex >= 0 && displayModel.get(rowMenu.displayIndex).pinned ? "Unpin" : "Pin to top"

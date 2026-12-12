@@ -44,12 +44,12 @@ press `Enter` to paste it.
 | Open or close history | `Super+V` or `Super+Shift+V` |
 | Search | Type while the overlay is open |
 | Select a result | `Up` / `Down`; `Page Up` / `Page Down` move by six; `Home` / `End` jump to an end |
-| Paste selected result | `Enter` after selecting a result, or left-click it |
-| Copy selected result without pasting | `Shift+Enter` |
-| Open selected file entry | `Alt+Enter` |
+| Paste selected result | `Enter` after selecting a result, left-click it, or right-click and choose Paste |
+| Copy selected result without pasting | `Shift+Enter` or right-click and choose Copy |
+| Open selected file entry | `Alt+Enter` or right-click and choose Open file |
 | Pin or unpin selected result | `Ctrl+P`, or right-click and choose Pin/Unpin |
 | Reorder pinned results | Right-click a pinned result and choose Move up/Move down |
-| Remove selected result | `Delete`, or right-click and choose Delete |
+| Remove selected result | `Delete`, hover/select and click Delete, or right-click and choose Delete |
 | Clear unpinned history | `Shift+Delete`, then confirm |
 | Hide or show the preview pane | `Tab`, or click the preview control |
 | Clear search, then close | `Escape` clears a non-empty search; press again to close |
