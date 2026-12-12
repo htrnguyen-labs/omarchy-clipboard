@@ -245,18 +245,6 @@ Item {
     })
   }
 
-  function activateNumber(number) {
-    for (var i = 0; i < displayModel.count; i++) {
-      var row = displayModel.get(i)
-      if (row.entryType !== "section" && row.quickNumber === number) {
-        root.selectedIndex = i
-        root.cursorActive = true
-        root.activateIndex(i)
-        return
-      }
-    }
-  }
-
   function select(delta) {
     if (displayModel.count === 0) return
     root.disarmPointer()
@@ -540,10 +528,7 @@ Item {
             return
           }
 
-          if (event.key >= Qt.Key_F1 && event.key <= Qt.Key_F9) {
-            root.activateNumber(event.key - Qt.Key_F1 + 1)
-            event.accepted = true
-          } else if (event.key === Qt.Key_Tab) {
+          if (event.key === Qt.Key_Tab) {
             root.previewVisible = !root.previewVisible
             event.accepted = true
           } else if (event.key === Qt.Key_Escape) {
@@ -647,7 +632,7 @@ Item {
             Text {
               id: searchShortcut
               anchors.verticalCenter: parent.verticalCenter
-              text: root.cardWidth < Style.space(560) ? "F1–F9 · Tab" : "F1–F9 paste · Tab preview"
+              text: root.cardWidth < Style.space(560) ? "Enter · Tab" : "Enter paste · Tab preview"
               color: root.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption

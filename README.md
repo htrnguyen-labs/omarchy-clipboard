@@ -44,7 +44,6 @@ press `Enter` to paste it.
 | Open or close history | `Super+V` or `Super+Shift+V` |
 | Search | Type while the overlay is open |
 | Select a result | `Up` / `Down`; `Page Up` / `Page Down` move by six; `Home` / `End` jump to an end |
-| Paste one of the first nine results | `F1` through `F9` (the number is shown on each row) |
 | Paste selected result | `Enter` after selecting a result, or left-click it |
 | Copy selected result without pasting | `Shift+Enter` |
 | Open selected file entry | `Alt+Enter` |
@@ -58,6 +57,8 @@ press `Enter` to paste it.
 The overlay scales to the screen and stacks the list and preview on narrow or
 short displays. It closes after 30 seconds without keyboard or pointer activity;
 clicking outside or pressing `Escape` also closes it.
+Row numbers are visual order labels and restart at 1 under each section. Type to
+filter results, then press `Enter` to paste the selected item.
 
 ### Common workflows
 

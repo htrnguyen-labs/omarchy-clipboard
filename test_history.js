@@ -25,9 +25,10 @@ const rows = History.displayRows([
 ], "", 50)
 assert.strictEqual(History.firstHistoryIndex(rows), 3)
 assert.strictEqual(rows[1].quickNumber, 1)
-assert.strictEqual(rows[3].quickNumber, 2)
+assert.strictEqual(rows[3].quickNumber, 1)
 
 const manyPins = Array.from({ length: 51 }, (_, i) => ({ type: "text", text: "pin " + i, pinned: true }))
 manyPins.push({ type: "text", text: "latest" })
 const longRows = History.displayRows(manyPins, "", 50)
 assert.strictEqual(History.firstHistoryIndex(longRows), longRows.length - 1)
+assert.strictEqual(longRows[longRows.length - 1].quickNumber, 1)

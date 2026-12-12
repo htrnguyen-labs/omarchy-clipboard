@@ -309,11 +309,8 @@ function displayRows(history, query, limit) {
     rows.push({ entryType: "section", previewText: "History", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, quickNumber: 0 })
     rows = rows.concat(historyRows)
   }
-  for (var r = 0, number = 0; r < rows.length; r++) {
-    if (rows[r].entryType === "section") continue
-    number++
-    rows[r].quickNumber = number <= 9 ? number : 0
-  }
+  for (var p = 0; p < pinnedRows.length; p++) pinnedRows[p].quickNumber = p + 1
+  for (var h = 0; h < historyRows.length; h++) historyRows[h].quickNumber = h + 1
   return rows
 }
 
