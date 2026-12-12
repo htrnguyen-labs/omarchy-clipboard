@@ -2,26 +2,32 @@ var maxTextChars = 65536
 var maxEntries = 300
 var maxStateChars = 60 * 1024
 
+/** @typedef {{ type: "text", text: string, pinned?: boolean, storedAt?: number } | { type: "image", path: string, mime: string, pinned: boolean, capturedAt?: string, storedAt?: number }} Entry */
+
 function withinStateLimit(values, entry) {
   return JSON.stringify(values.concat([entry])).length <= maxStateChars
 }
 
 function normalizeEntry(value) {
   if (typeof value === "string")
-    return value.trim().length > 0 ? { type: "text", text: value } : null
+    return value.trim().length > 0 ? /** @type {Entry} */ ({ type: "text", text: value }) : null
 
   if (!value || typeof value !== "object") return null
 
   var type = String(value.type || value.kind || "")
   if (type === "text") {
     var text = String(value.text || "")
-    return text.trim().length > 0 && text.length <= maxTextChars ? { type: "text", text: text, pinned: value.pinned === true } : null
+    if (text.trim().length === 0 || text.length > maxTextChars) return null
+    var textEntry = /** @type {Entry} */ ({ type: "text", text: text, pinned: value.pinned === true })
+    if (value.storedAt !== undefined && value.storedAt !== null && isFinite(Number(value.storedAt)))
+      textEntry.storedAt = Number(value.storedAt)
+    return textEntry
   }
 
   if (type === "image") {
     var path = String(value.path || "")
     if (!path || path.length > 1024) return null
-    var entry = /** @type {{ type: string, path: string, mime: string, pinned: boolean, capturedAt?: string }} */ ({
+    var entry = /** @type {Extract<Entry, { type: "image" }>} */ ({
       type: "image",
       path: path,
       mime: String(value.mime || "image/png"),
@@ -29,6 +35,8 @@ function normalizeEntry(value) {
     })
     if (value.capturedAt !== undefined && value.capturedAt !== null)
       entry.capturedAt = String(value.capturedAt)
+    if (value.storedAt !== undefined && value.storedAt !== null && isFinite(Number(value.storedAt)))
+      entry.storedAt = Number(value.storedAt)
     return entry
   }
 
@@ -95,6 +103,7 @@ function togglePinAt(history, index) {
   if (isNaN(target) || target < 0 || target >= next.length) return next
   var entry = normalizeEntry(next[target])
   if (!entry) return next
+  if (entry.pinned) entry.storedAt = Date.now()
   entry.pinned = !entry.pinned
   next[target] = entry
   next.sort(function(a, b) { return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) })
@@ -136,6 +145,28 @@ function clearHistory(history) {
     var entry = normalizeEntry(value)
     return entry && entry.pinned
   })
+}
+
+function expireHistory(history, now, maxAgeDays) {
+  var values = Array.isArray(history) ? history : []
+  var age = Number(maxAgeDays)
+  if (!isFinite(age) || age < 0) return values.slice()
+  var cutoff = Number(now) - age * 86400000
+  return values.filter(function(value) {
+    var entry = normalizeEntry(value)
+    return entry && (entry.pinned || entry.storedAt === undefined || entry.storedAt >= cutoff)
+  })
+}
+
+function firstHistoryIndex(rows) {
+  var values = Array.isArray(rows) ? rows : []
+  for (var i = 0; i < values.length; i++) {
+    if (values[i] && values[i].entryType !== "section" && !values[i].pinned) return i
+  }
+  for (var j = 0; j < values.length; j++) {
+    if (values[j] && values[j].entryType !== "section") return j
+  }
+  return -1
 }
 
 function parseEntryJson(line) {
@@ -254,21 +285,34 @@ function displayRows(history, query, limit) {
       path: isImage ? String(entry.path || "") : (isFile && paths.length === 1 ? paths[0] : ""),
       mime: isImage ? String(entry.mime || "image/png") : "text/plain",
       index: i,
-      pinned: entry.pinned === true
+      pinned: entry.pinned === true,
+      quickNumber: 0
     }
     if (entry.pinned) pinnedRows.push(row)
     else historyRows.push(row)
-    if (pinnedRows.length + historyRows.length >= max) break
+  }
+
+  if (historyRows.length > 0 && pinnedRows.length >= max) {
+    pinnedRows = pinnedRows.slice(0, max - 1)
+    historyRows = historyRows.slice(0, 1)
+  } else {
+    pinnedRows = pinnedRows.slice(0, max)
+    historyRows = historyRows.slice(0, Math.max(0, max - pinnedRows.length))
   }
 
   var rows = []
   if (pinnedRows.length) {
-    rows.push({ entryType: "section", previewText: "📌  Pinned", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false })
+    rows.push({ entryType: "section", previewText: "PINNED", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, quickNumber: 0 })
     rows = rows.concat(pinnedRows)
   }
   if (historyRows.length) {
-    rows.push({ entryType: "section", previewText: "History", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false })
+    rows.push({ entryType: "section", previewText: "History", fullText: "", previewImage: "", path: "", mime: "", index: -1, pinned: false, quickNumber: 0 })
     rows = rows.concat(historyRows)
+  }
+  for (var r = 0, number = 0; r < rows.length; r++) {
+    if (rows[r].entryType === "section") continue
+    number++
+    rows[r].quickNumber = number <= 9 ? number : 0
   }
   return rows
 }
@@ -283,6 +327,8 @@ if (typeof module !== "undefined") {
     togglePinAt: togglePinAt,
     movePinnedAt: movePinnedAt,
     clearHistory: clearHistory,
+    expireHistory: expireHistory,
+    firstHistoryIndex: firstHistoryIndex,
     parseEntryJson: parseEntryJson,
     searchableText: searchableText,
     previewText: previewText,

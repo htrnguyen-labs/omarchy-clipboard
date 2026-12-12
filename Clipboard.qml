@@ -17,6 +17,7 @@ Item {
   property int selectedIndex: 0
   property bool cursorActive: false
   property bool clearConfirmOpen: false
+  property bool previewVisible: true
   property var history: []
 
   readonly property string pluginDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
@@ -36,6 +37,9 @@ Item {
   readonly property int finiteOutputLimit: 262144
   readonly property int watcherOutputLimit: 262144
   readonly property int watcherLineLimit: 70000
+  readonly property int historyRetentionDays: 30
+  readonly property int idleHideMs: 30000
+  readonly property bool compactLayout: cardWidth < Style.space(760) || cardHeight < Style.space(520)
   readonly property bool darkMode: Commons.Color.background.r * 0.2126 + Commons.Color.background.g * 0.7152 + Commons.Color.background.b * 0.0722 < 0.5
   property color background: darkMode ? "#090d12" : "#f7f9fb"
   property color foreground: darkMode ? "#dce4ed" : "#18212b"
@@ -50,11 +54,11 @@ Item {
   property color selectedText: darkMode ? "#ffffff" : "#111820"
   readonly property int cornerRadius: Math.max(Style.cornerRadius, Style.space(10))
   property string fontFamily: Style.font.menuFamily
-  property int contentMargin: Style.spacing.panelPadding
+  property int contentMargin: panel.width < Style.space(640) ? Style.space(12) : Style.spacing.panelPadding
   property int headerHeight: Math.max(Style.space(54), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.spacing.md
-  property int cardWidth: Math.min(Style.space(940), panel.width - Style.gapsOut * 2)
-  property int cardHeight: Math.min(Style.space(620), panel.height - Style.gapsOut * 2)
+  property int cardWidth: Math.min(Style.space(1120), panel.width * 0.9)
+  property int cardHeight: Math.min(Style.space(760), panel.height * 0.88)
   property int rowHeight: Math.max(Style.space(50), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   property int historyLimit: 300
 
@@ -64,7 +68,8 @@ Item {
     root.selectedIndex = 0
     root.cursorActive = true
     root.disarmPointer()
-    root.rebuildDisplay()
+    root.rebuildDisplay(true)
+    idleHideTimer.restart()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
@@ -87,8 +92,31 @@ Item {
   }
 
   function loadHistory(raw) {
-    root.history = ClipboardHistory.parseHistory(raw)
+    var now = Date.now()
+    var loaded = ClipboardHistory.parseHistory(raw)
+    var changed = false
+    for (var i = 0; i < loaded.length; i++) {
+      if (loaded[i].storedAt === undefined) {
+        loaded[i].storedAt = now
+        changed = true
+      }
+    }
+    root.history = ClipboardHistory.expireHistory(loaded, now, root.historyRetentionDays)
+    if (root.history.length !== loaded.length) changed = true
+    if (changed) root.saveHistory()
     if (root.opened) root.rebuildDisplay()
+  }
+
+  function expireHistory() {
+    var next = ClipboardHistory.expireHistory(root.history, Date.now(), root.historyRetentionDays)
+    if (next.length === root.history.length) return
+    root.history = next
+    root.saveHistory()
+    if (root.opened) root.rebuildDisplay()
+  }
+
+  function keepOpen() {
+    if (root.opened) idleHideTimer.restart()
   }
 
   function saveHistory() {
@@ -115,6 +143,7 @@ Item {
     var normalized = ClipboardHistory.normalizeEntry(entry)
     if (!normalized) return
 
+    normalized.storedAt = Date.now()
     root.history = ClipboardHistory.addEntry(root.history, normalized, root.historyLimit)
     root.saveHistory()
     if (root.opened) root.rebuildDisplay()
@@ -185,8 +214,9 @@ Item {
     root.selectedIndex = Math.max(1, Math.min(index + direction, displayModel.count - 1))
   }
 
-  function rebuildDisplay() {
+  function rebuildDisplay(resetSelection) {
     var rows = ClipboardHistory.displayRows(root.history, root.filterText, 50)
+    if (resetSelection) root.selectedIndex = ClipboardHistory.firstHistoryIndex(rows)
 
     displayModel.clear()
     for (var i = 0; i < rows.length; i++) {
@@ -199,18 +229,31 @@ Item {
         path: row.path,
         mime: row.mime,
         historyIndex: row.index,
-        pinned: row.pinned
+        pinned: row.pinned,
+        quickNumber: row.quickNumber
       })
     }
 
     if (displayModel.count === 0) selectedIndex = 0
     else if (selectedIndex >= displayModel.count) selectedIndex = displayModel.count - 1
     else if (selectedIndex < 0) selectedIndex = 0
-    if (displayModel.count > 0 && displayModel.get(selectedIndex).entryType === "section") selectedIndex++
+    if (displayModel.count > 0 && selectedIndex >= 0 && displayModel.get(selectedIndex).entryType === "section") selectedIndex++
 
     Qt.callLater(function() {
-      if (displayModel.count > 0) resultList.positionViewAtIndex(root.selectedIndex <= 1 ? 0 : root.selectedIndex, root.selectedIndex <= 1 ? ListView.Beginning : ListView.Contain)
+      if (displayModel.count > 0 && root.selectedIndex >= 0) resultList.positionViewAtIndex(root.selectedIndex, ListView.Contain)
     })
+  }
+
+  function activateNumber(number) {
+    for (var i = 0; i < displayModel.count; i++) {
+      var row = displayModel.get(i)
+      if (row.entryType !== "section" && row.quickNumber === number) {
+        root.selectedIndex = i
+        root.cursorActive = true
+        root.activateIndex(i)
+        return
+      }
+    }
   }
 
   function select(delta) {
@@ -431,6 +474,24 @@ Item {
     }
   }
 
+  Timer {
+    id: idleHideTimer
+    running: root.opened
+    interval: root.idleHideMs
+    repeat: false
+    onTriggered: {
+      if (root.clearConfirmOpen) restart()
+      else root.close()
+    }
+  }
+
+  Timer {
+    interval: 24 * 60 * 60 * 1000
+    repeat: true
+    running: root.captureStarted && !root.stopping
+    onTriggered: root.expireHistory()
+  }
+
   PanelWindow {
     id: panel
     visible: root.opened
@@ -462,6 +523,7 @@ Item {
       padding: root.contentMargin
 
       MouseArea { anchors.fill: parent; onClicked: {} }
+      HoverHandler { onPointChanged: root.keepOpen() }
 
       Item {
         id: keyCatcher
@@ -471,12 +533,19 @@ Item {
 
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
+          root.keepOpen()
           if (root.clearConfirmOpen) {
             if (clearConfirm.handleKey(event)) event.accepted = true
             return
           }
 
-          if (event.key === Qt.Key_Escape) {
+          if ((event.modifiers & Qt.AltModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+            root.activateNumber(event.key - Qt.Key_0)
+            event.accepted = true
+          } else if (event.key === Qt.Key_Tab) {
+            root.previewVisible = !root.previewVisible
+            event.accepted = true
+          } else if (event.key === Qt.Key_Escape) {
             if (root.filterText) root.setFilter("")
             else root.close()
             event.accepted = true
@@ -563,17 +632,9 @@ Item {
             spacing: Style.space(12)
 
             Text {
-              id: searchIcon
-              anchors.verticalCenter: parent.verticalCenter
-              text: "⌕"
-              color: root.muted
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.heading
-            }
-
-            Text {
+              id: searchText
               textFormat: Text.PlainText
-              width: parent.width - searchIcon.width - searchShortcut.width - parent.spacing * 2
+              width: Math.max(0, parent.width - searchShortcut.width - previewToggle.width - parent.spacing * 2)
               anchors.verticalCenter: parent.verticalCenter
               text: root.filterText || "Search clipboard…"
               color: root.filterText ? root.foreground : root.muted
@@ -585,10 +646,30 @@ Item {
             Text {
               id: searchShortcut
               anchors.verticalCenter: parent.verticalCenter
-              text: "Ctrl + P  pin"
+              text: root.cardWidth < Style.space(560) ? "Alt+1–9 · Tab" : "Alt+1–9 paste · Tab preview"
               color: root.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
+            }
+
+            Text {
+              id: previewToggle
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.previewVisible ? "Hide preview" : "Show preview"
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              Accessible.role: Accessible.Button
+              Accessible.name: text
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  root.previewVisible = !root.previewVisible
+                  root.keepOpen()
+                }
+              }
             }
           }
         }
@@ -597,14 +678,16 @@ Item {
           width: parent.width
           height: parent.height - root.headerHeight - root.contentSpacing
 
-          Row {
+          Grid {
             anchors.fill: parent
-            spacing: root.contentSpacing
+            columns: root.compactLayout || !root.previewVisible ? 1 : 2
+            columnSpacing: root.contentSpacing
+            rowSpacing: root.contentSpacing
 
             Rectangle {
               id: listSurface
-              width: (parent.width - parent.spacing) * 0.52
-              height: parent.height
+              width: root.previewVisible && !root.compactLayout ? (parent.width - parent.columnSpacing) * 0.52 : parent.width
+              height: root.previewVisible && root.compactLayout ? (parent.height - parent.rowSpacing) / 2 : parent.height
               clip: true
               radius: root.cornerRadius
               color: root.panelSurface
@@ -628,6 +711,7 @@ Item {
                   required property string fullText
                   required property string previewImage
                   required property bool pinned
+                  required property int quickNumber
 
                   readonly property bool hasCursor: root.cursorActive && index === root.selectedIndex
 
@@ -666,13 +750,17 @@ Item {
                     }
 
                     Text {
-                      visible: parent.parent.entryType !== "section" && parent.parent.previewImage.length === 0
-                      width: visible ? Style.space(18) : 0
+                      visible: parent.parent.entryType !== "section"
+                      width: visible ? Style.space(24) : 0
                       anchors.verticalCenter: parent.verticalCenter
-                      text: parent.parent.entryType === "file" ? "↗" : "▤"
-                      color: parent.parent.pinned ? root.accent : root.muted
+                      text: parent.parent.quickNumber > 0
+                        ? String(parent.parent.quickNumber)
+                        : (parent.parent.entryType === "file" ? "F" : (parent.parent.entryType === "image" ? "I" : "T"))
+                      color: parent.parent.hasCursor ? root.selectedText : (parent.parent.pinned ? root.accent : root.muted)
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.body
+                      font.weight: Font.DemiBold
+                      horizontalAlignment: Text.AlignHCenter
                     }
 
                     Text {
@@ -680,7 +768,7 @@ Item {
                       width: parent.width
                         - (parent.parent.entryType === "section" ? Style.space(3) + parent.spacing : 0)
                         - (parent.parent.previewImage.length > 0 ? parent.height + parent.spacing : 0)
-                        - (parent.parent.entryType !== "section" && parent.parent.previewImage.length === 0 ? Style.space(18) + parent.spacing : 0)
+                        - (parent.parent.entryType !== "section" ? Style.space(24) + parent.spacing : 0)
                         - (pinMark.visible ? pinMark.width + parent.spacing : 0)
                       height: parent.height
                       text: parent.parent.previewText
@@ -701,7 +789,7 @@ Item {
                     Text {
                       id: pinMark
                       visible: parent.parent.pinned
-                      text: "📌"
+                      text: "P"
                       color: root.accent
                       opacity: 1
                       font.pixelSize: Style.font.body
@@ -716,9 +804,11 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onPositionChanged: function(mouse) {
+                      root.keepOpen()
                       root.selectFromPointer(row.index, row, mouse)
                     }
                     onClicked: function(mouse) {
+                      root.keepOpen()
                       root.cursorActive = true
                       root.selectedIndex = row.index
                       if (mouse.button === Qt.RightButton) {
@@ -738,8 +828,9 @@ Item {
 
             Rectangle {
               id: previewSurface
-              width: parent.width - listSurface.width - parent.spacing
-              height: parent.height
+              visible: root.previewVisible
+              width: root.compactLayout ? parent.width : (parent.width - parent.columnSpacing) * 0.48
+              height: root.compactLayout ? (parent.height - parent.rowSpacing) / 2 : parent.height
               clip: true
               radius: root.cornerRadius
               color: root.panelSurface
@@ -753,7 +844,7 @@ Item {
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: Style.space(18)
-                text: "📌"
+                text: "PINNED"
                 color: root.accent
                 font.pixelSize: Style.font.heading
               }
@@ -783,6 +874,17 @@ Item {
                 verticalAlignment: Image.AlignTop
                 asynchronous: true
                 smooth: true
+              }
+
+              Text {
+                visible: parent.activeRow && parent.activeRow.entryType !== "section"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: Style.space(18)
+                text: parent.activeRow && parent.activeRow.pinned ? "PINNED · KEPT" : "AUTO-CLEARS IN " + root.historyRetentionDays + " DAYS"
+                color: root.muted
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
               }
 
               Text {
@@ -829,7 +931,7 @@ Item {
             visible: displayModel.count === 0
 
             Text {
-              text: "󰅌"
+              text: "CLIPBOARD"
               color: root.selectedText
               opacity: 0.8
               font.family: root.fontFamily
