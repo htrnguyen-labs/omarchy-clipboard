@@ -7,7 +7,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "ClipboardHistory.js" as ClipboardHistory
-import "StreamGuard.js" as StreamGuard
+
 
 Item {
   id: root
@@ -37,11 +37,9 @@ Item {
   property bool captureStarted: false
   property bool stopping: false
   readonly property int finiteOutputLimit: 262144
-  readonly property int watcherOutputLimit: 262144
-  readonly property int watcherLineLimit: 70000
   readonly property int historyRetentionDays: 30
   readonly property int idleHideMs: 30000
-  readonly property bool compactLayout: cardWidth < Style.space(760) || cardHeight < Style.space(520)
+  readonly property bool compactLayout: cardWidth < Style.space(740) || cardHeight < Style.space(500)
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color muted: Util.alpha(Commons.Color.menu.text, 0.8)
@@ -54,11 +52,11 @@ Item {
   readonly property int cornerRadius: Math.max(Style.cornerRadius, Style.space(8))
   property string fontFamily: Quickshell.env("OMARCHY_MENU_FONT") || "sans-serif"
   property int contentMargin: Style.space(12)
-  property int headerHeight: Math.max(Style.space(46), Style.font.body + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: Math.max(Style.space(48), Style.font.body + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.space(8)
-  property int cardWidth: Math.min(root.previewVisible ? Style.space(960) : Style.space(760), panel.width * 0.9)
-  property int cardHeight: Math.min(Style.space(620), panel.height * 0.86)
-  property int rowHeight: Math.max(Style.space(40), Style.font.body + Style.font.caption + Style.space(6))
+  property int cardWidth: Math.min(root.previewVisible ? Style.space(920) : Style.space(720), panel.width * 0.86)
+  property int cardHeight: Math.min(Style.space(600), panel.height * 0.82)
+  property int rowHeight: Math.max(Style.space(38), Style.font.body + Style.font.caption + Style.space(2))
   property int historyLimit: 300
 
   function open(payloadJson) {
@@ -136,8 +134,8 @@ Item {
     if (root.captureStarted) return
     root.captureStarted = true
     currentProc.running = true
-    textWatchProc.running = true
-    imageWatchProc.running = true
+    textWatcher.start()
+    imageWatcher.start()
   }
 
   function addClipboardEntry(entry) {
@@ -250,7 +248,6 @@ Item {
   function select(delta) {
     if (displayModel.count === 0) return
     root.disarmPointer()
-    var previousIndex = root.selectedIndex
     if (!cursorActive) {
       cursorActive = true
       selectedIndex = delta < 0 ? displayModel.count - 1 : 0
@@ -265,7 +262,6 @@ Item {
 
   function selectAbsolute(index) {
     if (displayModel.count === 0) return
-    var previousIndex = root.selectedIndex
     root.disarmPointer()
     root.cursorActive = true
     root.selectedIndex = Math.max(0, Math.min(index, displayModel.count - 1))
@@ -290,7 +286,6 @@ Item {
 
   function selectFromPointer(index, item, mouse) {
     if (!pointerGate.moved(item, mouse)) return
-    var selectionChanged = root.selectedIndex !== index
     root.cursorActive = true
     root.selectedIndex = index
   }
@@ -345,8 +340,8 @@ Item {
   Component.onCompleted: stateReadProc.running = true
   Component.onDestruction: {
     root.stopping = true
-    textWatchProc.running = false
-    imageWatchProc.running = false
+    textWatcher.stop()
+    imageWatcher.stop()
   }
 
   ListModel { id: displayModel }
@@ -409,63 +404,22 @@ Item {
     }
   }
 
-  Process {
-    id: textWatchProc
-    command: ["/usr/bin/timeout", "--signal=TERM", "--kill-after=1s", "1h", "/usr/bin/setpriv", "--pdeathsig", "TERM", "/usr/bin/wl-paste", "--type", "text", "--watch", root.captureScript, "text"]
-    clearEnvironment: true
-    environment: root.processEnvironment
-    onStarted: textWatchOut.guardState = { offset: textWatchOut.text.length, pending: "" }
-    onExited: if (!root.stopping) watchRestartTimer.restart()
-    stdout: StdioCollector {
-      id: textWatchOut
-      property var guardState: StreamGuard.empty()
-      waitForEnd: false
-      onDataChanged: {
-        var result = StreamGuard.consume(guardState, text, data.byteLength, root.watcherOutputLimit, root.watcherLineLimit)
-        guardState = result.state
-        if (result.overflow) {
-          textWatchProc.signal(15)
-          return
-        }
-        for (var i = 0; i < result.lines.length; i++) root.addClipboardJson(result.lines[i])
-      }
-    }
+  // Keep text and image capture lifecycles identical; each watcher owns its
+  // stream guard and restart timer.
+  ClipboardWatcher {
+    id: textWatcher
+    mimeType: "text"
+    captureScript: root.captureScript
+    processEnvironment: root.processEnvironment
+    onEntryCaptured: function(line) { root.addClipboardJson(line) }
   }
 
-  Process {
-    id: imageWatchProc
-    command: ["/usr/bin/timeout", "--signal=TERM", "--kill-after=1s", "1h", "/usr/bin/setpriv", "--pdeathsig", "TERM", "/usr/bin/wl-paste", "--type", "image/png", "--watch", root.captureScript, "image/png"]
-    clearEnvironment: true
-    environment: root.processEnvironment
-    onStarted: imageWatchOut.guardState = { offset: imageWatchOut.text.length, pending: "" }
-    onExited: if (!root.stopping) watchRestartTimer.restart()
-    stdout: StdioCollector {
-      id: imageWatchOut
-      property var guardState: StreamGuard.empty()
-      waitForEnd: false
-      onDataChanged: {
-        var result = StreamGuard.consume(guardState, text, data.byteLength, root.watcherOutputLimit, root.watcherLineLimit)
-        guardState = result.state
-        if (result.overflow) {
-          imageWatchProc.signal(15)
-          return
-        }
-        for (var i = 0; i < result.lines.length; i++) root.addClipboardJson(result.lines[i])
-      }
-    }
-  }
-
-  // A watcher that dies takes clipboard history with it, silently: copying still
-  // works, the picker still opens, and the old entries are all still there, so
-  // nothing recorded until the next shell reload. Bring it back instead.
-  Timer {
-    id: watchRestartTimer
-    interval: 1000
-    repeat: false
-    onTriggered: {
-      if (!root.stopping && !textWatchProc.running) textWatchProc.running = true
-      if (!root.stopping && !imageWatchProc.running) imageWatchProc.running = true
-    }
+  ClipboardWatcher {
+    id: imageWatcher
+    mimeType: "image/png"
+    captureScript: root.captureScript
+    processEnvironment: root.processEnvironment
+    onEntryCaptured: function(line) { root.addClipboardJson(line) }
   }
 
   Timer {
@@ -614,6 +568,8 @@ Item {
           height: root.headerHeight
           radius: root.cornerRadius
           color: root.raisedSurface
+          border.width: 1
+          border.color: Util.alpha(root.border, 0.28)
 
           Row {
             anchors.fill: parent
@@ -633,7 +589,7 @@ Item {
             Text {
               id: searchText
               textFormat: Text.PlainText
-              width: Math.max(0, parent.width - searchIcon.width - searchShortcut.width - previewToggle.width - parent.spacing * 3)
+              width: Math.max(0, parent.width - searchIcon.width - searchShortcut.width - parent.spacing * 2)
               anchors.verticalCenter: parent.verticalCenter
               text: root.filterText || "Search clipboard…"
               color: root.filterText ? root.foreground : root.muted
@@ -642,34 +598,53 @@ Item {
               elide: Text.ElideRight
             }
 
-            Text {
+            Row {
               id: searchShortcut
               anchors.verticalCenter: parent.verticalCenter
-              text: root.cardWidth < Style.space(560) ? "Enter · Ctrl+P · Tab" : "Enter paste · Ctrl+P pin · Tab preview"
-              color: root.muted
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-            }
+              spacing: Style.space(4)
 
-            Text {
-              id: previewToggle
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.previewVisible ? "Hide preview" : "Show preview"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              Accessible.role: Accessible.Button
-              Accessible.name: text
+              Repeater {
+                model: [
+                  { key: "Enter", action: "Paste" },
+                  { key: "Ctrl+P", action: "Pin" },
+                  { key: "Tab", action: "Preview" }
+                ]
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  root.previewVisible = !root.previewVisible
-                  root.keepOpen()
+                delegate: Row {
+                  required property var modelData
+                  spacing: Style.space(4)
+
+                  Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: shortcutKey.implicitWidth + Style.space(12)
+                    height: Style.space(22)
+                    radius: Style.space(5)
+                    color: Util.alpha(root.foreground, 0.06)
+                    border.width: 1
+                    border.color: Util.alpha(root.border, 0.55)
+
+                    Text {
+                      id: shortcutKey
+                      anchors.centerIn: parent
+                      text: modelData.key
+                      color: root.foreground
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.caption
+                      font.weight: Font.DemiBold
+                    }
+                  }
+
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.action
+                    color: root.muted
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
                 }
               }
             }
+
           }
         }
 
@@ -689,15 +664,17 @@ Item {
               height: root.previewVisible && root.compactLayout ? (parent.height - parent.rowSpacing) / 2 : parent.height
               clip: true
               radius: root.cornerRadius
-              color: "transparent"
+              color: Util.alpha(root.foreground, 0.025)
+              border.width: 1
+              border.color: Util.alpha(root.border, 0.14)
 
               ListView {
                 id: resultList
                 anchors.fill: parent
-                anchors.margins: Style.space(8)
+                anchors.margins: Style.space(10)
                 model: displayModel
                 clip: true
-                spacing: Style.space(4)
+                spacing: Style.space(6)
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Rectangle {
@@ -713,15 +690,26 @@ Item {
                   required property string contentKind
 
                   readonly property bool hasCursor: root.cursorActive && index === root.selectedIndex
+                  readonly property bool pinnedSection: entryType === "section" && previewText === "PINNED"
                   property bool hovered: false
                   readonly property bool showActions: hasCursor || (root.pointerNavigation && hovered)
 
                   width: ListView.view.width
-                  height: entryType === "section" ? Style.space(28) : root.rowHeight
+                  height: entryType === "section" ? Style.space(30) : root.rowHeight
                   radius: root.cornerRadius
                   color: entryType === "section"
-                    ? "transparent"
+                    ? (pinnedSection ? Util.alpha(root.selectedText, 0.08) : "transparent")
                     : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.foreground, 0.06) : "transparent"))
+                  Rectangle {
+                    visible: row.entryType !== "section" && row.hasCursor
+                    anchors.left: row.left
+                    anchors.leftMargin: Style.space(2)
+                    anchors.verticalCenter: row.verticalCenter
+                    width: Style.space(3)
+                    height: Style.space(20)
+                    radius: width / 2
+                    color: root.selectedText
+                  }
 
                   Row {
                     anchors.fill: parent
@@ -735,24 +723,36 @@ Item {
                       visible: parent.parent.entryType === "section"
                       width: visible ? Style.space(16) : 0
                       anchors.verticalCenter: parent.verticalCenter
-                      text: parent.parent.previewText === "PINNED" ? "P" : "H"
-                      color: root.muted
+                      text: parent.parent.previewText === "PINNED" ? "●" : "·"
+                      color: parent.parent.previewText === "PINNED" ? root.selectedText : root.muted
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
                       font.weight: Font.DemiBold
                       horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    Rectangle {
+                      id: numberBadge
                       visible: parent.parent.entryType !== "section"
-                      width: visible ? Style.space(24) : 0
+                      width: visible ? Style.space(30) : 0
+                      height: Style.space(22)
+                      radius: Style.space(6)
+                      color: parent.parent.hasCursor
+                        ? Util.alpha(root.selectedText, 0.14)
+                        : "transparent"
+                      border.width: 0
                       anchors.verticalCenter: parent.verticalCenter
-                      text: String(parent.parent.quickNumber)
-                      color: parent.parent.hasCursor ? root.foreground : root.muted
-                      font.family: root.fontFamily
-                      font.pixelSize: Style.font.body
-                      font.weight: Font.DemiBold
-                      horizontalAlignment: Text.AlignHCenter
+
+                      Text {
+                        anchors.fill: parent
+                        text: String(parent.parent.parent.quickNumber)
+                        color: parent.parent.parent.hasCursor ? root.selectedText : root.muted
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.caption
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                      }
                     }
 
 
@@ -761,8 +761,7 @@ Item {
                       width: parent.width
                         - (parent.parent.entryType === "section" ? Style.space(16) + parent.spacing : 0)
                         - (sectionCountPill.visible ? sectionCountPill.width + parent.spacing : 0)
-                        - (parent.parent.entryType !== "section" ? Style.space(66) + parent.spacing * 2 : 0)
-                        - (pinMark.visible ? pinMark.width + parent.spacing : 0)
+                        - (numberBadge.visible ? numberBadge.width + parent.spacing : 0)
                         - (copyButton.visible ? copyButton.width + parent.spacing : 0)
                         - (pinButton.visible ? pinButton.width + parent.spacing : 0)
                         - (deleteButton.visible ? deleteButton.width + parent.spacing : 0)
@@ -772,25 +771,16 @@ Item {
                         ? root.muted
                         : root.foreground
                       font.family: root.fontFamily
-                      font.pixelSize: parent.parent.entryType === "section" ? Style.font.caption : Style.font.title
+                      font.pixelSize: parent.parent.entryType === "section" ? Style.font.caption : Style.font.body
                       font.weight: parent.parent.entryType === "section" ? Font.DemiBold : Font.Normal
                       font.capitalization: parent.parent.entryType === "section" ? Font.AllUppercase : Font.MixedCase
                       font.letterSpacing: parent.parent.entryType === "section" ? 1.6 : 0
-                      opacity: parent.parent.entryType === "image" || parent.parent.entryType === "file" ? 0.72 : 1.0
+                      opacity: 1.0
                       elide: Text.ElideRight
                       wrapMode: Text.NoWrap
                       verticalAlignment: Text.AlignVCenter
                     }
 
-                    Text {
-                      id: pinMark
-                      visible: parent.parent.pinned
-                      text: "P"
-                      color: root.muted
-                      opacity: 1
-                      font.pixelSize: Style.font.body
-                      anchors.verticalCenter: parent.verticalCenter
-                    }
 
                     Rectangle {
                       id: sectionCountPill
@@ -798,14 +788,16 @@ Item {
                       width: visible ? sectionCountText.implicitWidth + Style.space(12) : 0
                       height: Style.space(20)
                       radius: height / 2
-                      color: Util.alpha(root.foreground, 0.06)
+                      color: parent.parent.previewText === "PINNED"
+                        ? Util.alpha(root.selectedText, 0.16)
+                        : Util.alpha(root.foreground, 0.06)
                       anchors.verticalCenter: parent.verticalCenter
 
                       Text {
                         id: sectionCountText
                         anchors.centerIn: parent
                         text: String(parent.parent.parent.sectionCount)
-                        color: root.muted
+                        color: parent.parent.parent.previewText === "PINNED" ? root.selectedText : root.muted
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.caption
                       }
@@ -833,7 +825,6 @@ Item {
                       root.pointerNavigation = true
                       root.keepOpen()
                       root.cursorActive = true
-                      var selectionChanged = root.selectedIndex !== row.index
                       root.selectedIndex = row.index
                       if (mouse.button === Qt.RightButton) {
                         rowMenu.displayIndex = row.index
@@ -941,12 +932,13 @@ Item {
               height: root.compactLayout ? (parent.height - parent.rowSpacing) / 2 : parent.height
               clip: true
               radius: root.cornerRadius
-              color: "transparent"
+              color: Util.alpha(root.foreground, 0.025)
+              border.width: 1
+              border.color: Util.alpha(root.border, 0.14)
 
               property var activeRow: displayModel.count > 0 && root.selectedIndex >= 0 && root.selectedIndex < displayModel.count ? displayModel.get(root.selectedIndex) : null
 
               Text {
-                visible: parent.activeRow && parent.activeRow.entryType !== "section"
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.leftMargin: Style.space(16)
@@ -956,6 +948,7 @@ Item {
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
+                font.letterSpacing: 1.2
               }
 
               Controls.ToolButton {
@@ -993,6 +986,7 @@ Item {
                   color: root.foreground
                   font.family: previewFlickable.codeText ? Style.font.family : root.fontFamily
                   font.pixelSize: Style.font.body
+                  lineHeight: 1.25
                   wrapMode: previewFlickable.codeText ? Text.NoWrap : Text.WrapAnywhere
                 }
 
