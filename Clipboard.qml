@@ -125,7 +125,7 @@ Item {
   }
 
   function requestClearHistory() {
-    if (root.history.length === 0) return
+    if (!root.history.some(function(entry) { return !entry.pinned })) return
     clearConfirm.selectedIndex = 1
     root.clearConfirmOpen = true
   }
@@ -137,7 +137,7 @@ Item {
   }
 
   function confirmClearHistory() {
-    root.history = ClipboardHistory.clearHistory()
+    root.history = ClipboardHistory.clearHistory(root.history)
     root.saveHistory()
     root.selectedIndex = 0
     root.cursorActive = false
@@ -526,7 +526,7 @@ Item {
           anchors.fill: parent
           opened: root.clearConfirmOpen
           z: 10
-          message: "Delete entire clipboard history?"
+          message: "Delete unpinned clipboard history?"
           confirmText: "Delete"
           background: root.background
           foreground: root.foreground

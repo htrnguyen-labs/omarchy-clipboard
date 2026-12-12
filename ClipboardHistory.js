@@ -21,12 +21,12 @@ function normalizeEntry(value) {
   if (type === "image") {
     var path = String(value.path || "")
     if (!path || path.length > 1024) return null
-    var entry = {
+    var entry = /** @type {{ type: string, path: string, mime: string, pinned: boolean, capturedAt?: string }} */ ({
       type: "image",
       path: path,
       mime: String(value.mime || "image/png"),
       pinned: value.pinned === true
-    }
+    })
     if (value.capturedAt !== undefined && value.capturedAt !== null)
       entry.capturedAt = String(value.capturedAt)
     return entry
@@ -130,8 +130,12 @@ function removeEntryAt(history, index) {
   return next
 }
 
-function clearHistory() {
-  return []
+function clearHistory(history) {
+  var values = Array.isArray(history) ? history : []
+  return values.filter(function(value) {
+    var entry = normalizeEntry(value)
+    return entry && entry.pinned
+  })
 }
 
 function parseEntryJson(line) {

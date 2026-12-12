@@ -15,10 +15,12 @@ UID = os.getuid()
 STATE = os.path.abspath(os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "omarchy"))
 IMAGES = os.path.join(STATE, "clipboard-images")
 HISTORY = "clipboard-history.json"
+PINNED = "clipboard-pinned.json"
 
 
 def open_dir(path, private=False):
     fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    st = os.fstat(fd)
     try:
         for part in [p for p in path.split("/") if p]:
             try:
@@ -78,11 +80,47 @@ def atomic_write(dfd, name, data):
 
 
 def history_refs(dfd):
-    try:
-        rows = json.loads(read_at(dfd, HISTORY, MAX_STATE))
-    except (ValueError, OSError):
-        return set()
-    return {os.path.basename(row.get("path", "")) for row in rows if isinstance(row, dict) and row.get("type") == "image"}
+    refs = set()
+    for name in (HISTORY, PINNED):
+        try:
+            rows = json.loads(read_at(dfd, name, MAX_STATE))
+        except (ValueError, OSError):
+            continue
+        if isinstance(rows, list):
+            refs.update(os.path.basename(row.get("path", "")) for row in rows if isinstance(row, dict) and row.get("type") == "image")
+    return refs
+
+
+def read_history(dfd):
+    history = json.loads(read_at(dfd, HISTORY, MAX_STATE))
+    pinned = json.loads(read_at(dfd, PINNED, MAX_STATE))
+    if not isinstance(history, list) or not isinstance(pinned, list):
+        raise TypeError("history and pinned state must be arrays")
+
+    def key(row):
+        if not isinstance(row, dict):
+            return None
+        if row.get("type") == "image" and isinstance(row.get("path"), str):
+            return ("image", row["path"])
+        if row.get("type") == "text" and isinstance(row.get("text"), str):
+            return ("text", row["text"])
+        return None
+
+    result = []
+    seen = set()
+    for row in pinned + history:
+        row_key = key(row)
+        if row_key is None or row_key in seen or row.get("pinned") is not True:
+            continue
+        result.append(row)
+        seen.add(row_key)
+    for row in history:
+        row_key = key(row)
+        if row_key is None or row_key in seen or row.get("pinned") is True:
+            continue
+        result.append(row)
+        seen.add(row_key)
+    return result
 
 
 def prune(dfd, ifd):
@@ -105,15 +143,15 @@ def main():
     dfd = open_dir(STATE, private=True)
     try:
         if mode == "read":
-            data = read_at(dfd, HISTORY, MAX_STATE)
-            rows = json.loads(data)
-            if not isinstance(rows, list):
-                raise ValueError("history must be an array")
+            rows = read_history(dfd)
             sys.stdout.write(json.dumps(rows, separators=(",", ":")))
         elif mode == "write":
             data = sys.stdin.buffer.readline(MAX_STATE + 2).rstrip(b"\n")
-            if len(data) > MAX_STATE or not isinstance(json.loads(data), list):
+            rows = json.loads(data)
+            if len(data) > MAX_STATE or not isinstance(rows, list):
                 raise ValueError("invalid history")
+            pins = [row for row in rows if isinstance(row, dict) and row.get("pinned") is True]
+            atomic_write(dfd, PINNED, json.dumps(pins, separators=(",", ":"), ensure_ascii=False).encode())
             atomic_write(dfd, HISTORY, data)
             ifd = open_dir(IMAGES, private=True)
             try:

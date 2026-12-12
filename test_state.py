@@ -13,8 +13,7 @@ def run(env, *args, data=None, check=True):
     return subprocess.run(
         ["/usr/bin/python3", str(HELPER), *args],
         input=data,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         env=env,
         check=check,
     )
@@ -48,6 +47,14 @@ def main():
         assert stat.S_IMODE(image_path.stat().st_mode) == 0o600
         run(env, "write", data=b"[]\n")
         assert not image_path.exists()
+
+        pin = {"type": "text", "text": "keep this pin", "pinned": True}
+        recent = {"type": "text", "text": "recent entry"}
+        run(env, "write", data=(json.dumps([pin, recent]) + "\n").encode())
+        assert json.loads(run(env, "read").stdout) == [pin, recent]
+        assert json.loads((state / "clipboard-pinned.json").read_text()) == [pin]
+        history.unlink()
+        assert json.loads(run(env, "read").stdout) == [pin]
 
         real = base / "real"
         real.mkdir()
