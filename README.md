@@ -57,6 +57,8 @@ press `Enter` to paste it.
 The overlay scales to the screen and stacks the list and preview on narrow or
 short displays. It closes after 30 seconds without keyboard or pointer activity;
 clicking outside or pressing `Escape` also closes it.
+The preview starts hidden to keep the picker compact; press `Tab` or use the
+preview control to expand it.
 Row numbers are visual order labels and restart at 1 under each section. Type to
 filter results, then press `Enter` to paste the selected item.
 Colors follow the active Omarchy theme; hover and keyboard selection switch

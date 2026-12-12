@@ -18,7 +18,7 @@ Item {
   property int selectedIndex: 0
   property bool cursorActive: false
   property bool clearConfirmOpen: false
-  property bool previewVisible: true
+  property bool previewVisible: false
   property bool pointerNavigation: false
   property var history: []
 
@@ -48,19 +48,18 @@ Item {
   property color border: Commons.Color.menu.border
   property color panelSurface: Commons.Color.menu.background
   property color raisedSurface: Commons.Color.popups.background
-  property color accent: Commons.Color.accent
   property var borderSpec: Border.surfaceSpec("menu", "border", border, 1)
   property color scrim: Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
-  readonly property int cornerRadius: Math.max(Style.cornerRadius, Style.space(10))
+  readonly property int cornerRadius: Math.max(Style.cornerRadius, Style.space(8))
   property string fontFamily: Style.font.menuFamily
-  property int contentMargin: panel.width < Style.space(640) ? Style.space(12) : Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(54), Style.font.title + Style.spacing.controlPaddingY * 2)
-  property int contentSpacing: Style.spacing.md
-  property int cardWidth: Math.min(Style.space(1120), panel.width * 0.9)
-  property int cardHeight: Math.min(Style.space(760), panel.height * 0.88)
-  property int rowHeight: Math.max(Style.space(50), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
+  property int contentMargin: Style.space(12)
+  property int headerHeight: Math.max(Style.space(46), Style.font.body + Style.spacing.controlPaddingY * 2)
+  property int contentSpacing: Style.space(8)
+  property int cardWidth: Math.min(root.previewVisible ? Style.space(960) : Style.space(760), panel.width * 0.9)
+  property int cardHeight: Math.min(Style.space(620), panel.height * 0.86)
+  property int rowHeight: Math.max(Style.space(44), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   property int historyLimit: 300
 
   function open(payloadJson) {
@@ -710,9 +709,7 @@ Item {
                   radius: root.cornerRadius
                   color: entryType === "section"
                     ? "transparent"
-                    : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.foreground, 0.08) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
-                  border.width: hasCursor ? 1 : 0
-                  border.color: hasCursor ? root.accent : "transparent"
+                    : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.foreground, 0.06) : "transparent"))
 
                   Row {
                     anchors.fill: parent
@@ -729,9 +726,7 @@ Item {
                       height: sectionRow ? Style.space(14) : parent.height
                       radius: width / 2
                       anchors.verticalCenter: parent.verticalCenter
-                      color: sectionRow
-                        ? (parent.parent.previewText.indexOf("PINNED") >= 0 ? root.accent : root.muted)
-                        : (parent.parent.hasCursor ? root.accent : Util.alpha(root.accent, 0.65))
+                      color: root.muted
                     }
 
                     Image {
@@ -751,7 +746,7 @@ Item {
                       text: parent.parent.quickNumber > 0
                         ? String(parent.parent.quickNumber)
                         : (parent.parent.entryType === "file" ? "F" : (parent.parent.entryType === "image" ? "I" : "T"))
-                      color: parent.parent.hasCursor ? root.foreground : (parent.parent.pinned ? root.accent : root.muted)
+                      color: parent.parent.hasCursor ? root.foreground : root.muted
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.body
                       font.weight: Font.DemiBold
@@ -769,7 +764,7 @@ Item {
                       height: parent.height
                       text: parent.parent.previewText
                       color: parent.parent.entryType === "section"
-                        ? (parent.parent.previewText.indexOf("PINNED") >= 0 ? root.accent : root.muted)
+                        ? root.muted
                         : root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: parent.parent.entryType === "section" ? Style.font.caption : Style.font.title
@@ -786,7 +781,7 @@ Item {
                       id: pinMark
                       visible: parent.parent.pinned
                       text: "P"
-                      color: root.accent
+                      color: root.muted
                       opacity: 1
                       font.pixelSize: Style.font.body
                       anchors.verticalCenter: parent.verticalCenter
@@ -843,13 +838,13 @@ Item {
                     }
                     background: Rectangle {
                       radius: root.cornerRadius / 2
-                      color: deleteButton.hovered ? Util.alpha(root.accent, 0.18) : "transparent"
+                      color: deleteButton.hovered ? Util.alpha(root.foreground, 0.08) : "transparent"
                       border.width: deleteButton.hovered ? 1 : 0
-                      border.color: root.accent
+                      border.color: root.border
                     }
                     contentItem: Text {
                       text: deleteButton.text
-                      color: deleteButton.hovered ? root.accent : root.muted
+                      color: deleteButton.hovered ? root.foreground : root.muted
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
                       font.weight: Font.DemiBold
@@ -880,7 +875,7 @@ Item {
                 anchors.right: parent.right
                 anchors.margins: Style.space(18)
                 text: "PINNED"
-                color: root.accent
+                color: root.muted
                 font.pixelSize: Style.font.heading
               }
 
