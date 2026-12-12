@@ -44,6 +44,7 @@ press `Enter` to paste it.
 | Open or close history | `Super+V` or `Super+Shift+V` |
 | Search | Type while the overlay is open |
 | Select a result | `Up` / `Down`; `Page Up` / `Page Down` move by six; `Home` / `End` jump to an end |
+| Paste one of the first nine results | `Alt+1` through `Alt+9` (the number is shown on each row) |
 | Paste selected result | `Enter` after selecting a result, or left-click it |
 | Copy selected result without pasting | `Shift+Enter` |
 | Open selected file entry | `Alt+Enter` |
@@ -51,7 +52,12 @@ press `Enter` to paste it.
 | Reorder pinned results | Right-click a pinned result and choose Move up/Move down |
 | Remove selected result | `Delete`, or right-click and choose Delete |
 | Clear unpinned history | `Shift+Delete`, then confirm |
+| Hide or show the preview pane | `Tab`, or click the preview control |
 | Clear search, then close | `Escape` clears a non-empty search; press again to close |
+
+The overlay scales to the screen and stacks the list and preview on narrow or
+short displays. It closes after 30 seconds without keyboard or pointer activity;
+clicking outside or pressing `Escape` also closes it.
 
 ### Common workflows
 
@@ -65,6 +71,9 @@ press `Enter` to paste it.
 - **Use images:** live clipboard watching captures PNG. The capture helper also
   recognizes PNG, JPEG, WebP, GIF, BMP, and TIFF when it takes a clipboard
   snapshot.
+- **Keep history bounded:** unpinned entries expire after 30 days. Pinned entries
+  do not expire. Entries created before expiry timestamps were introduced get
+  30 days starting from their first load after this update.
 
 ## Features
 
@@ -91,11 +100,13 @@ removes unpinned entries and keeps pinned entries. Pins are also saved in a
 separate file so they can be recovered if the history file is replaced.
 
 The picker keeps up to 300 entries and caps its serialized history at 60 KiB
-of characters. Each state file is limited to 256 KiB; clipboard text is capped
-at 64 KiB, each image at 2 MiB, and the image store at 32 MiB. The plugin skips
-clipboard data marked sensitive by the source application. State files use
-private permissions and atomic writes; unsafe writable directories are
-rejected. Orphaned images are removed after history updates.
+of characters. Unpinned entries expire after 30 days; pinned entries are kept
+until explicitly unpinned or deleted. Each state file is limited to 256 KiB;
+clipboard text is capped at 64 KiB, each image at 2 MiB, and the image store at
+32 MiB. The plugin skips clipboard data marked sensitive by the source
+application. State files use private permissions and atomic writes; unsafe
+writable directories are rejected. Orphaned images are removed after history
+updates.
 
 ## Update
 
