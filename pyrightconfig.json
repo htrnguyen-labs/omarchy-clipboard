@@ -1,0 +1,8 @@
+{
+  "include": [
+    "clipboard-state",
+    "test_state.py"
+  ],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "standard"
+}

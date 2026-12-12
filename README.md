@@ -8,7 +8,7 @@ clipboard entries.
 
 ## Requirements
 
-- Omarchy with Quickshell plugin support
+- Omarchy 4.5 / 4.6+ with Quickshell plugin support
 - Standard Omarchy clipboard tools (`wl-clipboard`, Python 3, Perl, and coreutils)
 
 ## Install
@@ -34,12 +34,37 @@ omarchy-shell shell rescanPlugins
 
 ## Usage
 
-- `Super+V` or `Super+Shift+V`: open or close history
-- Type to filter; use Up/Down and Enter to select and paste
-- `Shift+Enter`: copy the selected entry without pasting
-- `Ctrl+P`: pin or unpin the selected entry
-- `Delete`: remove the selected entry
-- `Escape`: close the overlay
+After installing the plugin and adding the bindings above, it watches the
+clipboard while the Omarchy shell is running; the overlay does not need to stay
+open. Copy text as usual, press `Super+V`, type a search, select a result, and
+press `Enter` to paste it.
+
+| Action | How |
+| --- | --- |
+| Open or close history | `Super+V` or `Super+Shift+V` |
+| Search | Type while the overlay is open |
+| Select a result | `Up` / `Down`; `Page Up` / `Page Down` move by six; `Home` / `End` jump to an end |
+| Paste selected result | `Enter` after selecting a result, or left-click it |
+| Copy selected result without pasting | `Shift+Enter` |
+| Open selected file entry | `Alt+Enter` |
+| Pin or unpin selected result | `Ctrl+P`, or right-click and choose Pin/Unpin |
+| Reorder pinned results | Right-click a pinned result and choose Move up/Move down |
+| Remove selected result | `Delete`, or right-click and choose Delete |
+| Clear unpinned history | `Shift+Delete`, then confirm |
+| Clear search, then close | `Escape` clears a non-empty search; press again to close |
+
+### Common workflows
+
+- **Reuse a snippet:** copy it, open the overlay, search/select it, then press
+  `Ctrl+P`. Pinned entries stay in the Pinned section and are saved separately
+  from recent history.
+- **Open a copied file:** copy file(s) in the file manager, select the file
+  entry, then press `Alt+Enter`. `Shift+Enter` copies the entry instead.
+- **Remove old items safely:** `Delete` removes the selected item. `Shift+Delete`
+  asks for confirmation and clears only unpinned history; pinned entries remain.
+- **Use images:** live clipboard watching captures PNG. The capture helper also
+  recognizes PNG, JPEG, WebP, GIF, BMP, and TIFF when it takes a clipboard
+  snapshot.
 
 ## Features
 
@@ -51,23 +76,26 @@ omarchy-shell shell rescanPlugins
 
 ## Data and privacy
 
-History and pinned entries stay on the local machine:
+History and pinned entries stay on the local machine. By default, files are
+stored under `~/.local/state/omarchy`; if `XDG_STATE_HOME` is set, that path is
+used instead:
 
 ```text
-~/.local/state/omarchy/clipboard-history.json
-~/.local/state/omarchy/clipboard-pinned.json
-~/.local/state/omarchy/clipboard-images/
+${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-history.json
+${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-pinned.json
+${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-images/
 ```
 
-The plugin does not send clipboard data over the network. Clear the history
-from the overlay when it is no longer needed.
+The plugin does not send clipboard data over the network. Clearing history
+removes unpinned entries and keeps pinned entries. Pins are also saved in a
+separate file so they can be recovered if the history file is replaced.
 
-Clipboard state is capped at 256 KiB, text entries at 64 KiB, images at 2 MiB,
-and the image store at 32 MiB. State is written through a no-follow directory
-FD using private permissions, `fsync`, and atomic rename; orphaned images are
-removed after history updates. Writable group/other path components are
-rejected before state is read or written. QML caps raw child-process output;
-finite jobs and persistent watchers run under bounded `timeout` process groups.
+The picker keeps up to 300 entries and caps its serialized history at 60 KiB
+of characters. Each state file is limited to 256 KiB; clipboard text is capped
+at 64 KiB, each image at 2 MiB, and the image store at 32 MiB. The plugin skips
+clipboard data marked sensitive by the source application. State files use
+private permissions and atomic writes; unsafe writable directories are
+rejected. Orphaned images are removed after history updates.
 
 ## Update
 
@@ -93,10 +121,17 @@ omarchy plugin enable omarchy.clipboard
 Validate the plugin after making a change:
 
 ```bash
+make check
+
+# Or run the individual checks:
 omarchy plugin validate ~/.config/omarchy/plugins/nguyenn.clipboard
 ./test_state.py
 node test_stream_guard.js
+node test_history.js
 ```
+
+`make check` requires Python 3, Node.js, TypeScript (`tsc`), Pyright, Ruff,
+ShellCheck, `qmllint`, and Omarchy's plugin validator.
 
 ## License
 

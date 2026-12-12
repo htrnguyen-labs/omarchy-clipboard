@@ -10,7 +10,7 @@ function consume(state, text, byteLength, maxBytes, maxLineChars) {
 
   var combined = current.pending + source.slice(current.offset)
   var parts = combined.split("\n")
-  var pending = parts.pop()
+  var pending = parts.pop() || ""
   if (pending.length > maxLineChars)
     return { state: current, lines: [], overflow: true }
   for (var i = 0; i < parts.length; i++) {

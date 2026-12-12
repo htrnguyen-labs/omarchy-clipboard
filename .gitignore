@@ -1,0 +1,29 @@
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+
+# JavaScript and TypeScript tooling
+node_modules/
+coverage/
+*.tsbuildinfo
+
+# QML build caches
+*.qmlc
+*.jsc
+.qmlcache/
+
+# Local build and editor artifacts
+/build/
+/dist/
+*.log
+.DS_Store
+Thumbs.db
+
+# Local credentials
+.env
+.env.*
+!.env.example
