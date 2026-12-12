@@ -19,6 +19,7 @@ Item {
   property bool cursorActive: false
   property bool clearConfirmOpen: false
   property bool previewVisible: true
+  property bool pointerNavigation: false
   property var history: []
 
   readonly property string pluginDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
@@ -41,18 +42,17 @@ Item {
   readonly property int historyRetentionDays: 30
   readonly property int idleHideMs: 30000
   readonly property bool compactLayout: cardWidth < Style.space(760) || cardHeight < Style.space(520)
-  readonly property bool darkMode: Commons.Color.background.r * 0.2126 + Commons.Color.background.g * 0.7152 + Commons.Color.background.b * 0.0722 < 0.5
-  property color background: darkMode ? "#090d12" : "#f7f9fb"
-  property color foreground: darkMode ? "#dce4ed" : "#18212b"
-  property color muted: darkMode ? "#788595" : "#667281"
-  property color border: darkMode ? "#27313b" : "#d7dde5"
-  property color panelSurface: darkMode ? "#0d1218" : "#ffffff"
-  property color raisedSurface: darkMode ? "#111820" : "#f0f3f7"
-  property color accent: darkMode ? "#ff4d43" : "#df3f38"
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color muted: Commons.Color.muted
+  property color border: Commons.Color.menu.border
+  property color panelSurface: Commons.Color.menu.background
+  property color raisedSurface: Commons.Color.popups.background
+  property color accent: Commons.Color.accent
   property var borderSpec: Border.surfaceSpec("menu", "border", border, 1)
-  property color scrim: darkMode ? "#c0000000" : "#66000000"
-  property color selectedBackground: darkMode ? "#25303b" : "#e9eef5"
-  property color selectedText: darkMode ? "#ffffff" : "#111820"
+  property color scrim: Commons.Color.menu.scrim
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
   readonly property int cornerRadius: Math.max(Style.cornerRadius, Style.space(10))
   property string fontFamily: Style.font.menuFamily
   property int contentMargin: panel.width < Style.space(640) ? Style.space(12) : Style.spacing.panelPadding
@@ -68,6 +68,7 @@ Item {
     root.filterText = ""
     root.selectedIndex = 0
     root.cursorActive = true
+    root.pointerNavigation = false
     root.disarmPointer()
     root.rebuildDisplay(true)
     idleHideTimer.restart()
@@ -75,6 +76,7 @@ Item {
   }
 
   function close() {
+    root.pointerNavigation = false
     root.cancelClearHistory()
     root.opened = false
   }
@@ -522,6 +524,7 @@ Item {
 
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
+          root.pointerNavigation = false
           root.keepOpen()
           if (root.clearConfirmOpen) {
             if (clearConfirm.handleKey(event)) event.accepted = true
@@ -707,8 +710,7 @@ Item {
                   radius: root.cornerRadius
                   color: entryType === "section"
                     ? "transparent"
-                    : (hasCursor ? root.selectedBackground : (hovered ? Util.alpha(root.selectedBackground, 0.6) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
-                  Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.selectedBackground, 0.6) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
 
                   Row {
                     anchors.fill: parent
@@ -793,15 +795,18 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onPositionChanged: function(mouse) {
+                      root.pointerNavigation = true
                       root.keepOpen()
                       root.selectFromPointer(row.index, row, mouse)
                     }
                     onEntered: {
                       row.hovered = true
+                      root.pointerNavigation = true
                       root.keepOpen()
                     }
                     onExited: row.hovered = false
                     onClicked: function(mouse) {
+                      root.pointerNavigation = true
                       root.keepOpen()
                       root.cursorActive = true
                       root.selectedIndex = row.index
