@@ -44,7 +44,7 @@ Item {
   readonly property bool compactLayout: cardWidth < Style.space(760) || cardHeight < Style.space(520)
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
-  property color muted: Commons.Color.muted
+  property color muted: Util.alpha(Commons.Color.menu.text, 0.8)
   property color border: Commons.Color.menu.border
   property color panelSurface: Commons.Color.menu.background
   property color raisedSurface: Commons.Color.popups.background
@@ -710,7 +710,9 @@ Item {
                   radius: root.cornerRadius
                   color: entryType === "section"
                     ? "transparent"
-                    : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.selectedBackground, 0.6) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
+                    : (hasCursor ? root.selectedBackground : (root.pointerNavigation && hovered ? Util.alpha(root.foreground, 0.08) : (pinned ? Util.alpha(root.accent, 0.12) : "transparent")))
+                  border.width: hasCursor ? 1 : 0
+                  border.color: hasCursor ? root.accent : "transparent"
 
                   Row {
                     anchors.fill: parent
@@ -721,12 +723,15 @@ Item {
                     spacing: Style.space(10)
 
                     Rectangle {
-                      visible: parent.parent.entryType === "section"
+                      readonly property bool sectionRow: parent.parent.entryType === "section"
+                      visible: sectionRow || parent.parent.hasCursor || (root.pointerNavigation && parent.parent.hovered)
                       width: visible ? Style.space(3) : 0
-                      height: Style.space(14)
+                      height: sectionRow ? Style.space(14) : parent.height
                       radius: width / 2
                       anchors.verticalCenter: parent.verticalCenter
-                      color: parent.parent.previewText.indexOf("Pinned") >= 0 ? root.accent : root.muted
+                      color: sectionRow
+                        ? (parent.parent.previewText.indexOf("PINNED") >= 0 ? root.accent : root.muted)
+                        : (parent.parent.hasCursor ? root.accent : Util.alpha(root.accent, 0.65))
                     }
 
                     Image {
@@ -746,7 +751,7 @@ Item {
                       text: parent.parent.quickNumber > 0
                         ? String(parent.parent.quickNumber)
                         : (parent.parent.entryType === "file" ? "F" : (parent.parent.entryType === "image" ? "I" : "T"))
-                      color: parent.parent.hasCursor ? root.selectedText : (parent.parent.pinned ? root.accent : root.muted)
+                      color: parent.parent.hasCursor ? root.foreground : (parent.parent.pinned ? root.accent : root.muted)
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.body
                       font.weight: Font.DemiBold
@@ -764,8 +769,8 @@ Item {
                       height: parent.height
                       text: parent.parent.previewText
                       color: parent.parent.entryType === "section"
-                        ? (parent.parent.previewText.indexOf("Pinned") >= 0 ? root.accent : root.muted)
-                        : (parent.parent.hasCursor ? root.selectedText : root.foreground)
+                        ? (parent.parent.previewText.indexOf("PINNED") >= 0 ? root.accent : root.muted)
+                        : root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: parent.parent.entryType === "section" ? Style.font.caption : Style.font.title
                       font.weight: parent.parent.entryType === "section" ? Font.DemiBold : Font.Normal
