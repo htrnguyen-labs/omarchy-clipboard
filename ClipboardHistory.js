@@ -269,7 +269,7 @@ function cappedEntry(entry) {
   return { type: "text", text: entry.text.slice(0, cut > 0 ? cut : displayTextLimit), pinned: entry.pinned === true }
 }
 
-function displayRows(history, query, limit) {
+function displayRows(history, query, limit, kind = "") {
   var values = Array.isArray(history) ? history : []
   var needle = String(query || "").trim().toLowerCase()
   var max = limit === undefined || limit === null ? 50 : Number(limit)
@@ -286,6 +286,8 @@ function displayRows(history, query, limit) {
     var entry = cappedEntry(storedEntry)
     if (needle && searchableText(entry).toLowerCase().indexOf(needle) < 0) continue
 
+    var rowKind = contentKind(storedEntry)
+    if (kind && rowKind !== kind) continue
     var paths = filePaths(entry)
     var isFile = paths.length > 0
     var isImage = storedEntry.type === "image"
@@ -299,7 +301,7 @@ function displayRows(history, query, limit) {
       mime: storedEntry.type === "image" ? String(storedEntry.mime || "image/png") : "text/plain",
       index: i,
       pinned: storedEntry.pinned === true,
-      contentKind: contentKind(storedEntry),
+      contentKind: rowKind,
       quickNumber: 0
     }
     if (entry.pinned) pinnedRows.push(row)

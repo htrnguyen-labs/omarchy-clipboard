@@ -29,6 +29,15 @@ assert.strictEqual(rows[2].sectionCount, 1)
 assert.strictEqual(rows[1].quickNumber, 1)
 assert.strictEqual(rows[3].quickNumber, 1)
 
+const filteredImages = History.displayRows([
+  { type: "text", text: "png", pinned: true },
+  { type: "image", path: "/tmp/demo.png", mime: "image/png" },
+  { type: "image", path: "/tmp/demo.jpg", mime: "image/jpeg" }
+], "png", 1, "IMG")
+assert.strictEqual(filteredImages[1].index, 1)
+assert.strictEqual(filteredImages[0].sectionCount, 1)
+assert.strictEqual(History.displayRows(["plain"], "", 50, "URL").length, 0)
+
 const manyPins = Array.from({ length: 51 }, (_, i) => ({ type: "text", text: "pin " + i, pinned: true }))
 manyPins.push({ type: "text", text: "latest" })
 const longRows = History.displayRows(manyPins, "", 50)

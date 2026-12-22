@@ -13,5 +13,11 @@ jq -e --arg id "$plugin_id" '.id == $id' "$project_dir/manifest.json" >/dev/null
 }
 
 mkdir -p -- "$target"
-rsync -a --exclude='/.git/' "$project_dir/" "$target/"
+rsync -a \
+  --exclude='/.git/' \
+  --exclude='/.agents/' \
+  --exclude='/.claude/' \
+  --exclude='/.ruff_cache/' \
+  --exclude='/skills-lock.json' \
+  "$project_dir/" "$target/"
 omarchy-restart-shell

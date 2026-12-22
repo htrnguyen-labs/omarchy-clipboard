@@ -49,23 +49,20 @@ press `Enter` to paste it.
 | Open selected file entry | `Alt+Enter` or right-click and choose Open file |
 | Pin or unpin selected result | `Ctrl+P`, or right-click and choose Pin/Unpin |
 | Reorder pinned results | Right-click a pinned result and choose Move up/Move down |
-| Remove selected result | `Delete`, hover/select and click Delete, or right-click and choose Delete |
+| Remove selected result | `Delete` or right-click and choose Delete |
 | Clear unpinned history | `Shift+Delete`, then confirm |
+| Filter by content | Choose Text, Links, Code, Files, or Images from All Types |
 | Hide or show the preview pane | `Tab`, or click the preview control |
+| Clear filters, then close | `Escape` clears search, resets the type filter, then closes the overlay |
 
-| Clear search, then close | `Escape` clears a non-empty search; press again to close |
+Pinned entries scroll independently above history. The preview occupies the
+right side on wide screens. On narrow screens, the list fills the overlay.
+Use the footer actions to pin, copy, or paste the selected entry.
+Click outside or wait 30 seconds without activity to close the overlay.
 
-The overlay scales to the screen and stacks the list and preview on narrow or
-short displays. It closes after 30 seconds without keyboard or pointer activity;
-clicking outside or pressing `Escape` also closes it.
-The preview uses about 40% of the wide layout; press `Tab` or use the preview
-control to hide it for a compact list-only view.
-Row numbers are visual order labels and restart at 1 under each section. Type to
-filter results, then press `Enter` to paste the selected item.
-Section counts show matching entries; compact type labels distinguish text,
-URLs, code, files, and images.
-Colors follow the active Omarchy theme; hover and keyboard selection switch
-highlight immediately so rapid movement does not leave a fading row behind.
+The picker follows Omarchy theme changes automatically. It keeps the reading
+surface opaque, uses the theme accent for selection and the urgent color for
+destructive actions, and adjusts low-contrast text for readability.
 
 ### Common workflows
 
