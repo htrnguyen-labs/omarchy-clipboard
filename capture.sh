@@ -11,11 +11,17 @@ MAX_TEXT_BYTES=65536
 MAX_TYPES_BYTES=8192
 [[ $STATE_HELPER == /* && -f $STATE_HELPER && ! -L $STATE_HELPER ]] || exit 0
 
+# Apply source privacy hints before either capture path can persist an entry.
+[[ ${CLIPBOARD_STATE:-} != sensitive ]] || exit 0
+
 types=$(
   /usr/bin/timeout --signal=TERM --kill-after=1s 2s /usr/bin/wl-paste --list-types 2>/dev/null |
     /usr/bin/head -c "$((MAX_TYPES_BYTES + 1))"
 ) || exit 0
 (( ${#types} <= MAX_TYPES_BYTES )) || exit 0
+if /usr/bin/grep -Fxq 'x-kde-passwordManagerHint' <<<"$types"; then
+  exit 0
+fi
 
 emit_image() {
   /usr/bin/python3 "$STATE_HELPER" image "$1"

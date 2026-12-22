@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "nguyenn.clipboard",
   "name": "Omarchy Clipboard",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "author": "Ha Trong Nguyen",
   "license": "MIT",
   "description": "Search, pin, and paste local clipboard history.",

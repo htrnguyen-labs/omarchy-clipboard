@@ -100,8 +100,11 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-pinned.json
 ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/clipboard-images/
 ```
 
-The plugin does not send clipboard data over the network. It records and shows
-clipboard text as copied, including passwords, API keys, and other secrets.
+The plugin does not send clipboard data over the network. Both startup and
+live capture skip offers marked with `x-kde-passwordManagerHint` or reported
+as `CLIPBOARD_STATE=sensitive`. These hints depend on the source application
+and clipboard tools. Unmarked passwords, API keys, and other secrets can
+still be stored and displayed verbatim. This does not remove existing entries.
 Treat local history as sensitive; anyone with access to your session may be
 able to read it. Clearing history removes unpinned entries and keeps pinned
 entries. Pins are also saved in a separate file so they can be recovered if the

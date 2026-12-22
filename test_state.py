@@ -19,10 +19,38 @@ def run(env, *args, data=None, check=True):
     )
 
 
+def test_capture(base):
+    # Exercise the real capture paths without reading the desktop clipboard.
+    mock = base / "wl-paste"
+    mock.write_text('#!/bin/bash\nif [[ $1 == --list-types ]]; then printf "%s\\n" "$TYPES"; else printf sample; fi\n')
+    mock.chmod(0o700)
+    script = base / "capture.sh"
+    source = HELPER.with_name("capture.sh").read_text()
+    script.write_text(source.replace("/usr/bin/wl-paste", '"$HOME/wl-paste"'))
+    (base / "clipboard-state").write_bytes(HELPER.read_bytes())
+
+    def capture(types, mode, state="data"):
+        return subprocess.run(
+            ["/bin/bash", str(script), *mode], input=b"sample", capture_output=True, check=True,
+            env={"HOME": str(base), "TYPES": types, "CLIPBOARD_STATE": state},
+        ).stdout
+
+    for mime, watch_type in (("text/plain", "text"), ("image/png", "image/png")):
+        for mode in ([], [watch_type]):
+            assert not capture(mime, mode, "sensitive")
+            assert not capture(mime + "\nx-kde-passwordManagerHint", mode)
+    assert not (base / ".local/state/omarchy/clipboard-images").exists()
+    for mode in ([], ["text"]):
+        assert json.loads(capture("text/plain", mode))["text"] == "sample"
+    for mode in ([], ["image/png"]):
+        assert json.loads(capture("image/png", mode))["mime"] == "image/png"
+
+
 def main():
     test_parent = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~")
     with tempfile.TemporaryDirectory(dir=test_parent) as tmp:
         base = pathlib.Path(tmp)
+        test_capture(base)
         env = {"HOME": str(base), "XDG_STATE_HOME": str(base / "state")}
         payload = json.dumps([{"type": "text", "text": "important", "pinned": True}])
         run(env, "write", data=(payload + "\n").encode())
